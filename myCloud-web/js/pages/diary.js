@@ -20,14 +20,14 @@
     listEl.innerHTML = state.items.map(function (d) {
       return '' +
         '<div class="timeline-item">' +
-          '<div class="timeline-date">' + UI.escapeHtml(UI.formatTime(d.createTime)) +
-            '<span class="text-sub" style="margin-left:8px">#' + d.id + '</span>' +
+          '<div class="list-item-main" style="align-items:flex-start">' +
+            '<div class="timeline-text" style="flex:1;min-width:0">' + UI.escapeHtml(d.diary) + '</div>' +
+            '<div style="display:flex;gap:2px;flex-shrink:0">' +
+              '<button class="btn-text btn-sm" data-edit="' + d.id + '" type="button">编辑</button>' +
+              '<button class="btn-text danger btn-sm" data-del="' + d.id + '" type="button">删除</button>' +
+            '</div>' +
           '</div>' +
-          '<div class="timeline-text">' + UI.escapeHtml(d.diary) + '</div>' +
-          '<div class="timeline-actions">' +
-            '<button class="btn-text btn-sm" data-edit="' + d.id + '" type="button">编辑</button>' +
-            '<button class="btn-text danger btn-sm" data-del="' + d.id + '" type="button">删除</button>' +
-          '</div>' +
+          '<div class="list-item-meta">#' + d.id + ' · ' + UI.escapeHtml(UI.formatTime(d.createTime)) + '</div>' +
         '</div>';
     }).join('');
   }
