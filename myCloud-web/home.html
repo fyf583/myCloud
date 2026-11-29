@@ -4,54 +4,168 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>首页 · myCloud</title>
-  <link rel="stylesheet" href="css/base.css?v=20261128f">
-  <link rel="stylesheet" href="css/layout.css?v=20261128f">
+  <link rel="stylesheet" href="css/base.css?v=20261129a">
+  <link rel="stylesheet" href="css/layout.css?v=20261129a">
 </head>
 <body>
 
 <header class="topbar" id="topbar"></header>
 
-<main class="container">
+<main class="container container-home">
   <section class="card">
-    <div class="card-body" style="display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap">
-      <div>
-        <h2 class="page-title" id="welcome">你好</h2>
-        <p class="page-desc" id="welcomeDesc">欢迎回到 myCloud，从下面选择你要进入的模块。</p>
+    <div class="card-body">
+      <h2 class="page-title" id="welcome">你好</h2>
+      <p class="page-desc">欢迎回到 myCloud，从下面选择你要进入的模块。</p>
+    </div>
+  </section>
+
+  <!-- 资料卡：左边圆头像（点击更换），右边账号 + 邮箱 -->
+  <section class="card">
+    <div class="card-body profile-row">
+      <div class="avatar-lg" id="avatarBox" title="点击更换头像">
+        <span class="avatar-fallback" id="avatarFallback">?</span>
+        <span class="avatar-hint" id="avatarHint">更换</span>
       </div>
-      <div class="text-sub" style="font-size:12px;text-align:right;line-height:1.9">
-        <div>网关：<span id="gatewayAddr" class="text-success">—</span></div>
-        <div>当前用户 ID：<span id="uidView">—</span></div>
+      <div class="profile-meta">
+        <div class="profile-name" id="profileName">—</div>
+        <div class="profile-email" id="profileEmail">—</div>
       </div>
+      <input type="file" id="avatarFile" class="hidden"
+             accept="image/png,image/jpeg,image/webp,image/gif">
     </div>
   </section>
 
   <div class="page-head mt-24">
     <div>
       <h3 class="page-title">核心功能</h3>
-      <p class="page-desc">带宽度的「开发中」角标表示该模块后端接口尚未实现，页面暂时展示示例数据。</p>
+      <p class="page-desc">点击卡片进入对应模块，8 个模块均已接入真实后端接口。</p>
     </div>
   </div>
 
   <div class="grid" id="moduleGrid"></div>
 </main>
 
-<script src="js/config.js?v=20261128f"></script>
-<script src="js/ui.js?v=20261128f"></script>
-<script src="js/request.js?v=20261128f"></script>
-<script src="js/auth.js?v=20261128f"></script>
+<script src="js/config.js?v=20261129a"></script>
+<script src="js/ui.js?v=20261129a"></script>
+<script src="js/request.js?v=20261129a"></script>
+<script src="js/auth.js?v=20261129a"></script>
 <script>
   (function () {
     if (!Auth.requireLogin()) return;
     Auth.initTopbar('home');
 
-    const user = Auth.getUser() || {};
-    const name = user.username || '朋友';
-    document.getElementById('welcome').textContent = '你好，' + name;
-    document.getElementById('gatewayAddr').textContent = CONFIG.BASE_URL;
-    const uid = Auth.currentUserId();
-    document.getElementById('uidView').textContent = uid === null ? '—（token 中未解析到）' : uid;
+    const $ = function (id) { return document.getElementById(id); };
+    const avatarBox = $('avatarBox');
+    const avatarFallback = $('avatarFallback');
+    const avatarHint = $('avatarHint');
+    const fileInput = $('avatarFile');
 
-    const grid = document.getElementById('moduleGrid');
+    /* ---------------- 渲染资料卡 ---------------- */
+    function renderProfile(u) {
+      const user = u || {};
+      const username = user.username || '朋友';
+      $('welcome').textContent = '你好，' + username;
+      $('profileName').textContent = username;
+      $('profileEmail').textContent = user.email || '—';
+      avatarFallback.textContent = String(username.charAt(0) || '?');
+
+      // 先清掉旧图片再按需插入：img 必须紧挨着 fallback，
+      // 否则 .avatar-img + .avatar-fallback 的隐藏规则不生效
+      const old = avatarBox.querySelector('img.avatar-img');
+      if (old) old.remove();
+      if (user.avatar) {
+        const img = document.createElement('img');
+        img.className = 'avatar-img';
+        img.alt = '头像';
+        img.src = Auth.avatarSrc(user.avatar);
+        img.addEventListener('error', function () { img.remove(); });
+        avatarBox.insertBefore(img, avatarFallback);
+      }
+    }
+
+    // 先用 localStorage 缓存渲染（不闪），再异步拉取最新资料
+    renderProfile(Auth.getUser());
+    Auth.loadMe().then(renderProfile);
+
+    /* ---------------- 换头像 ---------------- */
+    avatarBox.addEventListener('click', function () {
+      if (avatarBox.classList.contains('uploading')) return;
+      fileInput.click();
+    });
+
+    fileInput.addEventListener('change', async function () {
+      const file = fileInput.files && fileInput.files[0];
+      fileInput.value = '';
+      if (!file) return;
+      if (!/^image\//i.test(file.type)) {
+        UI.toast('请选择图片文件', 'warning');
+        return;
+      }
+
+      avatarBox.classList.add('uploading');
+      avatarHint.textContent = '上传中…';
+      try {
+        // 压到 256px / JPEG 0.85（约 20KB），避免把几 MB 原图塞进 Redis 和 localStorage
+        const blob = await compressImage(file, 256, 0.85);
+        const form = new FormData();
+        form.append('file', blob, 'avatar.jpg');
+
+        const dataUrl = await Http.postForm(CONFIG.API.user + '/me/avatar', form);
+        Auth.setAvatar(dataUrl);
+        renderProfile(Auth.getUser());
+        Auth.initTopbar('home');   // 顶栏小头像同步刷新
+        UI.toast('头像已更新', 'success');
+      } catch (e) {
+        // 接口错误已由 Http 层 toast，这里只兜底图片处理失败
+        if (e && e.message === 'IMAGE_PROCESS_FAILED') {
+          UI.toast('图片处理失败，换一张试试', 'error');
+        }
+      } finally {
+        avatarBox.classList.remove('uploading');
+        avatarHint.textContent = '更换';
+      }
+    });
+
+    /**
+     * canvas 压缩图片
+     * 注意：先铺白底，否则透明 PNG 转 JPEG 后透明区域会变黑
+     */
+    function compressImage(file, maxSize, quality) {
+      return new Promise(function (resolve, reject) {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = function () {
+          try {
+            const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+            const width = Math.max(1, Math.round(img.width * scale));
+            const height = Math.max(1, Math.round(img.height * scale));
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, width, height);
+            ctx.drawImage(img, 0, 0, width, height);
+            canvas.toBlob(function (blob) {
+              URL.revokeObjectURL(url);
+              if (blob) resolve(blob);
+              else reject(new Error('IMAGE_PROCESS_FAILED'));
+            }, 'image/jpeg', quality);
+          } catch (err) {
+            URL.revokeObjectURL(url);
+            reject(new Error('IMAGE_PROCESS_FAILED'));
+          }
+        };
+        img.onerror = function () {
+          URL.revokeObjectURL(url);
+          reject(new Error('IMAGE_PROCESS_FAILED'));
+        };
+        img.src = url;
+      });
+    }
+
+    /* ---------------- 模块卡片 ---------------- */
+    const grid = $('moduleGrid');
     grid.innerHTML = Auth.MODULES.map(function (m) {
       return '' +
         '<a class="module-card" href="' + Auth.pageUrl(m.page) + '">' +

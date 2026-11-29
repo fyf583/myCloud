@@ -23,6 +23,7 @@ window.CONFIG = {
   /** 各模块接口前缀，与 myCloud.md 文档一致 */
   API: {
     auth: '/auth',
+    user: '/user',
     message: '/message',
     note: '/note',
     diary: '/diary',

@@ -23,6 +23,50 @@
   }
   function setUser(user) { localStorage.setItem(C.USER_KEY, JSON.stringify(user || {})); }
 
+  /** 合并更新本地用户信息（不会丢掉已有字段） */
+  function updateUser(patch) {
+    const user = Object.assign({}, getUser() || {}, patch || {});
+    setUser(user);
+    return user;
+  }
+
+  /** 头像地址：后端可能返回 data URL，也可能是相对网关的路径，这里统一处理 */
+  function avatarSrc(avatar) {
+    if (!avatar) return '';
+    return /^(data:|https?:)/i.test(avatar) ? avatar : C.BASE_URL + avatar;
+  }
+
+  /**
+   * 头像内容 HTML：有图片时渲染 <img>，图片加载失败由 onerror 移除自身，
+   * 自动露出后面的首字母兜底（Redis 被清空 / 图片坏了都不会出现破图）
+   */
+  function avatarInner(url, text) {
+    const initial = UI.escapeHtml(String(text || '?').charAt(0));
+    const fallback = '<span class="avatar-fallback">' + initial + '</span>';
+    if (!url) return fallback;
+    return '<img class="avatar-img" src="' + UI.escapeHtml(url) + '" alt="" onerror="this.remove()">' + fallback;
+  }
+
+  /** 拉取当前用户资料（username / email / avatar），失败静默，不阻塞页面渲染 */
+  async function loadMe() {
+    const cached = getUser() || {};
+    try {
+      const data = await Http.get(C.API.user + '/me', { silent: true });
+      if (!data) return cached;
+      return updateUser({
+        userId: data.id !== undefined && data.id !== null ? data.id : cached.userId,
+        username: data.username || cached.username,
+        email: data.email || '',
+        avatar: data.avatar || ''
+      });
+    } catch (e) {
+      return cached;
+    }
+  }
+
+  /** 上传/删除头像后同步本地缓存，供顶栏与首页立即刷新 */
+  function setAvatar(avatar) { return updateUser({ avatar: avatar || '' }); }
+
   /** 只解码不校验签名，仅用于前端展示 */
   function parseJwtPayload(token) {
     try {
@@ -48,7 +92,7 @@
     const token = typeof data === 'string' ? data : (data && (data.token || data.accessToken));
     if (!token) throw new Error('登录响应中缺少 token');
     setToken(token);
-    setUser({ username: username, userId: currentUserId() });
+    setUser({ username: username, userId: currentUserId(), email: '', avatar: '' });
     return token;
   }
 
@@ -108,7 +152,7 @@
       '</div>' +
       '<nav class="topbar-nav">' + nav + '</nav>' +
       '<div class="topbar-right">' +
-        '<span class="user-chip"><span class="avatar">' + UI.escapeHtml(name.charAt(0)) + '</span>' +
+        '<span class="user-chip"><span class="avatar">' + avatarInner(avatarSrc(user.avatar), name) + '</span>' +
           UI.escapeHtml(name) + '</span>' +
         '<button class="btn btn-ghost btn-sm" id="btnLogout" type="button">退出</button>' +
       '</div>';
@@ -121,6 +165,12 @@
     getToken: getToken,
     isLogin: isLogin,
     getUser: getUser,
+    setUser: setUser,
+    updateUser: updateUser,
+    loadMe: loadMe,
+    setAvatar: setAvatar,
+    avatarSrc: avatarSrc,
+    avatarInner: avatarInner,
     currentUserId: currentUserId,
     login: login,
     register: register,
