@@ -15,14 +15,16 @@ import java.time.LocalDateTime;
 public class SongDTO {
     private Long id;
 
+    /** 序号 */
+    private Integer sortNo;
+
     /** 歌曲名称 */
     private String songName;
 
     /** 歌手 */
     private String singer;
 
-    /** 音频地址 */
-    private String url;
-
+    /** 导入时间 */
     private LocalDateTime createTime;
 }
+

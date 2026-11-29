@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>我的歌单 · myCloud</title>
-  <link rel="stylesheet" href="css/base.css?v=20261129a">
-  <link rel="stylesheet" href="css/layout.css?v=20261129a">
+  <link rel="stylesheet" href="css/base.css?v=20261129b">
+  <link rel="stylesheet" href="css/layout.css?v=20261129b">
 </head>
 <body>
 
@@ -16,30 +16,31 @@
     <div>
       <h3 class="page-title">我的歌单</h3>
       <p class="page-desc">
-        收藏喜欢的歌曲，填好歌名、歌手和音频地址即可在线播放，也能删除不再听的歌；
-        音频地址需要以 http(s):// 开头。
+        收藏喜欢的歌曲，记录序号、歌名、歌手和导入时间，按年月分组查看；
+        可手动添加，也能把 QQ 音乐 / 网易云音乐的歌单截图批量识别导入。
       </p>
     </div>
-    <button class="btn btn-primary" id="btnNewSong" type="button">+ 添加歌曲</button>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-ghost" id="btnImport" type="button">🖼 图片导入</button>
+      <button class="btn btn-primary" id="btnNewSong" type="button">+ 添加歌曲</button>
+    </div>
   </div>
 
   <section class="card">
     <div class="card-head">
-      <span>歌单</span>
+      <span id="songTotal">全部歌曲</span>
       <button class="btn btn-ghost btn-sm" id="btnRefresh" type="button">刷新</button>
     </div>
     <div class="card-body">
-      <div id="songList"></div>
-      <div class="load-more" id="loadMoreWrap"></div>
+      <div id="songGroups"></div>
     </div>
   </section>
 </main>
 
-<script src="js/config.js?v=20261129a"></script>
-<script src="js/ui.js?v=20261129a"></script>
-<script src="js/request.js?v=20261129a"></script>
-<script src="js/mock.js?v=20261129a"></script>
-<script src="js/auth.js?v=20261129a"></script>
-<script src="js/pages/song.js?v=20261129a"></script>
+<script src="js/config.js?v=20261129b"></script>
+<script src="js/ui.js?v=20261129b"></script>
+<script src="js/request.js?v=20261129b"></script>
+<script src="js/auth.js?v=20261129b"></script>
+<script src="js/pages/song.js?v=20261129b"></script>
 </body>
 </html>

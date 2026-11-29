@@ -133,16 +133,17 @@ CREATE TABLE IF NOT EXISTS `file` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ------------------------------------------------------------
--- 我的歌单：url 为可公开访问的音频地址
+-- 我的歌单：只记录歌曲信息（序号 / 歌名 / 歌手 / 导入时间），不存音频文件
+--   列表按 create_time 的年月分组展示，sort_no 是图片里的序号（没有则按导入顺序）
 -- ------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `song` (
   `id` int NOT NULL AUTO_INCREMENT,
   `user_id` int NOT NULL,
+  `sort_no` int NOT NULL DEFAULT '0' COMMENT '序号（批量导入时取图片中的序号，未提供则按导入顺序）',
   `song_name` varchar(100) NOT NULL COMMENT '歌曲名称',
   `singer` varchar(50) DEFAULT NULL COMMENT '歌手',
-  `url` varchar(500) NOT NULL COMMENT '音频地址',
   `status` int NOT NULL DEFAULT '1' COMMENT '1 正常、2 已删除',
-  `create_time` datetime NOT NULL,
+  `create_time` datetime NOT NULL COMMENT '导入时间（用于按年月分组）',
   `update_time` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_song_user_create_time` (`user_id`,`create_time`)

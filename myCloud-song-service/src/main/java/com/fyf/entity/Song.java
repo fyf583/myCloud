@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
 
 /**
  * 歌曲实体（对应表 song）
+ * 说明：歌单只记录 序号 / 歌名 / 歌手 / 导入时间，不保存音频文件，也不提供播放。
  */
 @Data
 @AllArgsConstructor
@@ -19,21 +20,23 @@ public class Song {
 
     private Long userId;
 
+    /** 序号（批量导入时取图片中的序号，未提供则按导入顺序） */
+    private Integer sortNo;
+
     /** 歌曲名称 */
     private String songName;
 
     /** 歌手 */
     private String singer;
 
-    /** 音频地址（可公开访问的 mp3 / m4a 等） */
-    private String url;
-
     /** 1 正常、2 已删除 */
     private Integer status;
 
+    /** 导入时间（列表按它的年月分组） */
     @AutoFill(value = OperateType.INSERT)
     private LocalDateTime createTime;
 
     @AutoFill(value = OperateType.UPDATE)
     private LocalDateTime updateTime;
 }
+

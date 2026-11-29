@@ -127,6 +127,67 @@
 .profile-name { font-size: 17px; font-weight: 600; line-height: 1.4; }
 .profile-email { margin-top: 4px; font-size: 13px; color: var(--text-sub); word-break: break-all; }
 
+/* ---------------- 歌单（按年月分组） ---------------- */
+.song-group + .song-group { margin-top: 20px; }
+.song-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 2px 8px;
+}
+.song-group-label { font-size: 14px; font-weight: 600; }
+.song-group-count { font-size: 12px; color: var(--text-sub); }
+.song-row {
+  display: grid;
+  grid-template-columns: 52px 1fr 130px 140px 52px;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 6px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.song-row-head { border-top: none; color: var(--text-sub); font-size: 12px; }
+.song-no { color: var(--text-sub); }
+.song-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.song-singer { color: var(--text-sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.song-time { color: var(--text-light); font-size: 12px; }
+
+/* ---------------- 批量导入弹窗 ---------------- */
+.import-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+.import-tabs button {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  color: var(--text-sub);
+  font-weight: 500;
+  cursor: pointer;
+}
+.import-tabs button.active {
+  background: var(--primary-light);
+  border-color: #bfdbfe;
+  color: var(--primary-dark);
+}
+.import-actions { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.import-preview { margin-top: 14px; }
+.import-preview-head { margin-bottom: 6px; font-size: 12px; color: var(--text-sub); }
+.import-preview-list {
+  max-height: 240px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.import-preview-row {
+  display: grid;
+  grid-template-columns: 56px 1fr 120px 44px;
+  gap: 6px;
+  align-items: center;
+  padding: 6px;
+  border-top: 1px solid var(--border);
+}
+.import-preview-row:first-child { border-top: none; }
+.import-preview-row .input { padding: 5px 8px; }
+
 /* ---------------- 容器 ---------------- */
 .container {
   max-width: 1120px;
