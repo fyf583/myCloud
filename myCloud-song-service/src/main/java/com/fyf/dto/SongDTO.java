@@ -24,9 +24,6 @@ public class SongDTO {
     /** 歌手 */
     private String singer;
 
-    /** 封面：图片链接或 data URL，null 时前端显示空白 */
-    private String cover;
-
     /** 导入时间 */
     private LocalDateTime createTime;
 }

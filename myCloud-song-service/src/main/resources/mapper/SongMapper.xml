@@ -3,22 +3,21 @@
 <mapper namespace="com.fyf.mapper.SongMapper">
 
     <select id="getSongs" resultType="com.fyf.dto.SongDTO">
-        select id, sort_no as sortNo, song_name as songName, singer, cover, create_time as createTime
+        select id, sort_no as sortNo, song_name as songName, singer, create_time as createTime
         from song
         where user_id = #{userId} and status = #{status}
         order by create_time desc, sort_no asc, id asc
     </select>
 
     <insert id="insertSong">
-        insert into song (user_id, sort_no, song_name, singer, cover, status, create_time)
-        values (#{userId}, #{sortNo}, #{songName}, #{singer}, #{cover}, #{status}, #{createTime})
+        insert into song (user_id, sort_no, song_name, singer, status, create_time)
+        values (#{userId}, #{sortNo}, #{songName}, #{singer}, #{status}, #{createTime})
     </insert>
 
     <insert id="insertBatch">
-        insert into song (user_id, sort_no, song_name, singer, cover, status, create_time) values
+        insert into song (user_id, sort_no, song_name, singer, status, create_time) values
         <foreach collection="list" item="item" separator=",">
-            (#{item.userId}, #{item.sortNo}, #{item.songName}, #{item.singer}, #{item.cover},
-             #{item.status}, #{item.createTime})
+            (#{item.userId}, #{item.sortNo}, #{item.songName}, #{item.singer}, #{item.status}, #{item.createTime})
         </foreach>
     </insert>
 

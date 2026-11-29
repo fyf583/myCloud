@@ -29,9 +29,6 @@ public class Song {
     /** 歌手 */
     private String singer;
 
-    /** 封面：图片链接或小尺寸 data URL，null 表示不显示 */
-    private String cover;
-
     /** 1 正常、2 已删除 */
     private Integer status;
 

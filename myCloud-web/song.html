@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>我的歌单 · myCloud</title>
-  <link rel="stylesheet" href="css/base.css?v=20261129c">
-  <link rel="stylesheet" href="css/layout.css?v=20261129c">
+  <link rel="stylesheet" href="css/base.css?v=20261129d">
+  <link rel="stylesheet" href="css/layout.css?v=20261129d">
 </head>
 <body>
 
@@ -16,8 +16,8 @@
     <div>
       <h3 class="page-title">我的歌单</h3>
       <p class="page-desc">
-        收藏喜欢的歌曲，记录封面、歌名、歌手和导入时间，按年月分组查看；序号由系统自动统计，
-        可手动添加（可配封面），也能把 QQ 音乐 / 网易云音乐的歌单截图批量识别导入。
+        收藏喜欢的歌曲，记录序号、歌名、歌手和导入时间；同一年月的歌放在一起按年月倒序排列，
+        顶部「年月坐标」可快速定位。支持手动添加，也能把 QQ 音乐 / 网易云音乐的歌单截图批量识别导入。
       </p>
     </div>
     <div style="display:flex;gap:8px">
@@ -32,15 +32,17 @@
       <button class="btn btn-ghost btn-sm" id="btnRefresh" type="button">刷新</button>
     </div>
     <div class="card-body">
+      <!-- 年月坐标：同月归组、年月倒序，点击定位 -->
+      <div class="song-index" id="songIndex"></div>
       <div id="songGroups"></div>
     </div>
   </section>
 </main>
 
-<script src="js/config.js?v=20261129c"></script>
-<script src="js/ui.js?v=20261129c"></script>
-<script src="js/request.js?v=20261129c"></script>
-<script src="js/auth.js?v=20261129c"></script>
-<script src="js/pages/song.js?v=20261129c"></script>
+<script src="js/config.js?v=20261129d"></script>
+<script src="js/ui.js?v=20261129d"></script>
+<script src="js/request.js?v=20261129d"></script>
+<script src="js/auth.js?v=20261129d"></script>
+<script src="js/pages/song.js?v=20261129d"></script>
 </body>
 </html>

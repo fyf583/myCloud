@@ -41,9 +41,6 @@ public class SongServiceImpl implements SongService {
     /** 单次批量导入上限，避免一张图识别出几千行把库写爆 */
     private static final int MAX_BATCH_SIZE = 200;
 
-    /** 封面最大字符数：前端会把本地图片压到 96px（约 5KB base64），这里给足余量 */
-    private static final int MAX_COVER_LENGTH = 50000;
-
     @Resource
     private SongMapper songMapper;
 
@@ -144,7 +141,6 @@ public class SongServiceImpl implements SongService {
         song.setSortNo(sortNo);
         song.setSongName(validateSongName(dto.getSongName()));
         song.setSinger(resolveSinger(dto.getSinger()));
-        song.setCover(resolveCover(dto.getCover()));
         song.setStatus(SongStatusEnum.NORMAL.getCode());
         return song;
     }
@@ -180,27 +176,6 @@ public class SongServiceImpl implements SongService {
         String trimmed = singer.trim();
         if (trimmed.length() > MAX_SINGER_LENGTH) {
             throw new SongException("歌手名称不能超过 " + MAX_SINGER_LENGTH + " 个字符");
-        }
-        return trimmed;
-    }
-
-    /**
-     * 封面：可为空（null 表示不显示，前端留空白）；
-     * 允许 http(s) 图片链接，或前端压缩后的小图 data URL
-     */
-    private String resolveCover(String cover) {
-        if (cover == null || cover.isBlank()) {
-            return null;
-        }
-        String trimmed = cover.trim();
-        if (trimmed.length() > MAX_COVER_LENGTH) {
-            throw new SongException("封面图片太大，请换一张小一些的图片");
-        }
-        String lower = trimmed.toLowerCase(java.util.Locale.ROOT);
-        boolean isUrl = lower.startsWith("http://") || lower.startsWith("https://");
-        boolean isDataUrl = lower.startsWith("data:image/");
-        if (!isUrl && !isDataUrl) {
-            throw new SongException("封面只支持图片链接或上传的图片");
         }
         return trimmed;
     }

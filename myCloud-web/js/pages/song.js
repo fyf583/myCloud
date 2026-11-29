@@ -29,9 +29,6 @@
       const rows = songs.map(function (song) {
         return '' +
           '<div class="song-row">' +
-            '<span class="song-cover">' +
-              (song.cover ? '<img src="' + UI.escapeHtml(song.cover) + '" alt="封面">' : '') +
-            '</span>' +
             '<span class="song-no">' + (song.sortNo || '—') + '</span>' +
             '<span class="song-name" title="' + UI.escapeHtml(song.songName || '') + '">' +
               UI.escapeHtml(song.songName || '未命名') + '</span>' +
@@ -43,15 +40,14 @@
       }).join('');
 
       return '' +
-        '<div class="song-group">' +
+        '<div class="song-group" id="ym-' + UI.escapeHtml(group.yearMonth || '') + '">' +
           '<div class="song-group-head">' +
             '<span class="song-group-label">' + UI.escapeHtml(group.label || group.yearMonth || '') + '</span>' +
             '<span class="song-group-count">共 ' + songs.length + ' 首</span>' +
           '</div>' +
           '<div class="song-group-body">' +
             '<div class="song-row song-row-head">' +
-              '<span>封面</span><span>序号</span><span>歌曲</span><span>歌手</span>' +
-              '<span>导入时间</span><span></span>' +
+              '<span>序号</span><span>歌曲</span><span>歌手</span><span>导入时间</span><span></span>' +
             '</div>' +
             rows +
           '</div>' +
@@ -60,6 +56,24 @@
 
     totalEl.textContent = '全部歌曲 · ' + total + ' 首';
     groupsEl.innerHTML = html;
+    renderIndex();
+  }
+
+  /* ---------------- 年月坐标（同月归组、年月倒序，点击定位） ---------------- */
+  function renderIndex() {
+    const indexEl = $('songIndex');
+    if (!indexEl) return;
+    if (!state.groups.length) {
+      indexEl.innerHTML = '<span class="song-index-empty">还没有歌曲</span>';
+      return;
+    }
+    indexEl.innerHTML = state.groups.map(function (group) {
+      return '<button class="song-index-item" type="button" ' +
+          'data-target="ym-' + UI.escapeHtml(group.yearMonth || '') + '">' +
+          UI.escapeHtml(group.label || group.yearMonth || '') +
+          '<span class="n">' + (group.count || 0) + '</span>' +
+        '</button>';
+    }).join('');
   }
 
   async function load() {
@@ -78,105 +92,26 @@
 
   /* ---------------- 手动添加 ---------------- */
   $('btnNewSong').addEventListener('click', function () {
-    let coverData = '';   // 本地选图后压缩得到的 data URL
-
-    const modal = UI.modal({
+    UI.modal({
       title: '添加歌曲',
       body:
         '<div class="form-item"><label class="form-label">歌曲名称<span class="required">*</span></label>' +
-        '<input class="input" id="inSongName" maxlength="100" placeholder="例如：晴天"></div>' +
+        '<input class="input" id="inSongName" maxlength="100" placeholder="例如：Snow halation"></div>' +
         '<div class="form-item"><label class="form-label">歌手</label>' +
-        '<input class="input" id="inSinger" maxlength="50" placeholder="选填，例如：周杰伦"></div>' +
-        '<div class="form-item"><label class="form-label">封面</label>' +
-          '<div class="cover-picker">' +
-            '<div class="cover-preview" id="coverPreview"></div>' +
-            '<div class="cover-actions">' +
-              '<button class="btn btn-ghost btn-sm" type="button" id="btnPickCover">选择图片</button>' +
-              '<button class="btn btn-ghost btn-sm" type="button" id="btnClearCover">清除</button>' +
-            '</div>' +
-            '<input type="file" id="coverFile" class="hidden" accept="image/*">' +
-          '</div>' +
-          '<input class="input mt-8" id="coverUrl" maxlength="500" placeholder="或粘贴图片链接 https://...">' +
-          '<p class="form-tip">本地图片会压缩到 96×96 再保存；不选封面则列表里显示空白</p>' +
-        '</div>' +
-        '<p class="form-tip">序号由系统自动统计，导入时间自动记录，无需填写</p>',
+        '<input class="input" id="inSinger" maxlength="50" placeholder="选填，例如：μ&#39;s"></div>',
       okText: '添加',
       onOk: async function (bodyEl) {
         const songName = bodyEl.querySelector('#inSongName').value.trim();
         const singer = bodyEl.querySelector('#inSinger').value.trim();
-        const coverUrl = bodyEl.querySelector('#coverUrl').value.trim();
 
         if (!songName) { UI.toast('请填写歌曲名称', 'warning'); return false; }
-        const payload = { songName: songName, singer: singer };
-        const cover = coverUrl || coverData;
-        if (cover) payload.cover = cover;
 
-        await Http.post(CONFIG.API.song, payload);
+        await Http.post(CONFIG.API.song, { songName: songName, singer: singer });
         UI.toast('已添加', 'success');
         await load();
       }
     });
-
-    // 封面：本地选图 -> 压缩成 96px 小图
-    const fileInput = modal.body.querySelector('#coverFile');
-    const preview = modal.body.querySelector('#coverPreview');
-    modal.body.querySelector('#btnPickCover').addEventListener('click', function () {
-      fileInput.click();
-    });
-    modal.body.querySelector('#btnClearCover').addEventListener('click', function () {
-      coverData = '';
-      preview.innerHTML = '';
-      modal.body.querySelector('#coverUrl').value = '';
-    });
-    fileInput.addEventListener('change', async function () {
-      const file = fileInput.files && fileInput.files[0];
-      fileInput.value = '';
-      if (!file) return;
-      if (!/^image\//i.test(file.type)) {
-        UI.toast('请选择图片文件', 'warning');
-        return;
-      }
-      try {
-        coverData = await compressCover(file, 96, 0.8);
-        preview.innerHTML = '<img src="' + coverData + '" alt="封面预览">';
-        modal.body.querySelector('#coverUrl').value = '';
-      } catch (e) {
-        UI.toast('图片处理失败，换一张试试', 'error');
-      }
-    });
   });
-
-  /** 封面压缩：等比缩到 96px 以内，转 JPEG（先铺白底，透明 PNG 不会变黑） */
-  function compressCover(file, size, quality) {
-    return new Promise(function (resolve, reject) {
-      const url = URL.createObjectURL(file);
-      const img = new Image();
-      img.onload = function () {
-        try {
-          const scale = Math.min(1, size / Math.max(img.width, img.height));
-          const width = Math.max(1, Math.round(img.width * scale));
-          const height = Math.max(1, Math.round(img.height * scale));
-          const canvas = document.createElement('canvas');
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, width, height);
-          ctx.drawImage(img, 0, 0, width, height);
-          URL.revokeObjectURL(url);
-          resolve(canvas.toDataURL('image/jpeg', quality));
-        } catch (e) {
-          URL.revokeObjectURL(url);
-          reject(e);
-        }
-      };
-      img.onerror = function () {
-        URL.revokeObjectURL(url);
-        reject(new Error('IMAGE_PROCESS_FAILED'));
-      };
-      img.src = url;
-    });
-  }
 
   /* ---------------- 删除 ---------------- */
   groupsEl.addEventListener('click', async function (event) {
@@ -191,6 +126,21 @@
   });
 
   $('btnRefresh').addEventListener('click', function () { load(); });
+
+  // 年月坐标：点击定位到对应分组
+  const indexEl = $('songIndex');
+  if (indexEl) {
+    indexEl.addEventListener('click', function (event) {
+      const chip = event.target.closest('[data-target]');
+      if (!chip) return;
+      const target = document.getElementById(chip.getAttribute('data-target'));
+      if (!target) return;
+      indexEl.querySelectorAll('.song-index-item').forEach(function (btn) {
+        btn.classList.toggle('active', btn === chip);
+      });
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
 
   /* ---------------- 批量导入（图片识别 / 粘贴文本） ---------------- */
   $('btnImport').addEventListener('click', openImportModal);
