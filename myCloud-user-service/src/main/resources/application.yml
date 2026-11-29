@@ -27,3 +27,9 @@ mybatis:
   configuration:
     map-underscore-to-camel-case: true
     log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+# JWT 密钥：留空则用 myCloud-common 里的内置默认值；
+# 生产环境通过环境变量 MYCLOUD_JWT_SECRET 覆盖（必须与网关保持一致）
+mycloud:
+  jwt:
+    secret: ${MYCLOUD_JWT_SECRET:}

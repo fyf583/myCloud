@@ -3,6 +3,12 @@ server:
 spring:
   application:
     name: mycloud-gateway-service
+  data:
+    redis:
+      # 与 user-service 共用同一套 Redis：登录时写入 login:token:{userId}，网关据此判断会话是否仍然有效
+      host: localhost
+      port: 6379
+      timeout: 3s
   cloud:
     nacos:
       discovery:
@@ -76,4 +82,10 @@ spring:
             - Path=/song/**
           filters:
             - StripPrefix=0
+
+# JWT 密钥：留空则用 myCloud-common 里的内置默认值；
+# 生产环境通过环境变量 MYCLOUD_JWT_SECRET 覆盖（必须与 user-service 保持一致）
+mycloud:
+  jwt:
+    secret: ${MYCLOUD_JWT_SECRET:}
 

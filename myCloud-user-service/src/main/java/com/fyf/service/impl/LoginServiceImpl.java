@@ -1,5 +1,6 @@
 package com.fyf.service.impl;
 
+import com.fyf.constant.RedisKeys;
 import com.fyf.dto.LoginDTO;
 import com.fyf.dto.RegisterDTO;
 import com.fyf.entity.User;
@@ -32,8 +33,8 @@ public class LoginServiceImpl implements LoginService {
     @Autowired
     private DefaultRedisScript<Long> checkCaptchaScript;
 
-    public static final String LOGIN_KEY_PREFIX = "login:token:";
-    public static final String LOGIN_KEY_CAPTCHA = "login:captcha:";
+    public static final String LOGIN_KEY_PREFIX = RedisKeys.LOGIN_TOKEN_PREFIX;
+    public static final String LOGIN_KEY_CAPTCHA = RedisKeys.LOGIN_CAPTCHA_PREFIX;
 
     /** 邮箱格式：与 RegisterDTO 上的 @Pattern 一致，服务层再兜底校验一次 */
     private static final Pattern EMAIL_PATTERN =

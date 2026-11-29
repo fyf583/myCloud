@@ -1,5 +1,6 @@
 package com.fyf.service.impl;
 
+import com.fyf.constant.RedisKeys;
 import com.fyf.dto.UserDTO;
 import com.fyf.entity.User;
 import com.fyf.exception.UserException;
@@ -32,8 +33,8 @@ import java.util.Set;
 @Slf4j
 public class UserServiceImpl implements UserService {
 
-    /** 头像在 Redis 中的 key 前缀 */
-    public static final String AVATAR_KEY_PREFIX = "user:avatar:";
+    /** 头像在 Redis 中的 key 前缀（统一维护在 common 的 RedisKeys） */
+    public static final String AVATAR_KEY_PREFIX = RedisKeys.USER_AVATAR_PREFIX;
 
     /** 允许的图片类型（前端会先压缩成 jpeg，这里兼容常见图片类型） */
     private static final Set<String> ALLOWED_TYPES =
