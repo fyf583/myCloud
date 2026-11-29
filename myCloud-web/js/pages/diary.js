@@ -22,10 +22,12 @@
         '<div class="timeline-item">' +
           '<div class="timeline-date">' + UI.escapeHtml(UI.formatTime(d.createTime)) +
             '<span class="text-sub" style="margin-left:8px">#' + d.id + '</span>' +
+          '</div>' +
+          '<div class="timeline-text">' + UI.escapeHtml(d.diary) + '</div>' +
+          '<div class="timeline-actions">' +
             '<button class="btn-text btn-sm" data-edit="' + d.id + '" type="button">编辑</button>' +
             '<button class="btn-text danger btn-sm" data-del="' + d.id + '" type="button">删除</button>' +
           '</div>' +
-          '<div class="timeline-text">' + UI.escapeHtml(d.diary) + '</div>' +
         '</div>';
     }).join('');
   }
