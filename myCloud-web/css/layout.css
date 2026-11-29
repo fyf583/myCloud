@@ -127,16 +127,29 @@
 .profile-name { font-size: 17px; font-weight: 600; line-height: 1.4; }
 .profile-email { margin-top: 4px; font-size: 13px; color: var(--text-sub); word-break: break-all; }
 
-/* ---------------- 歌单（按年月分组） ---------------- */
-.song-group + .song-group { margin-top: 20px; }
-.song-group-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 2px 2px 8px;
+/* ---------------- 歌单（时间线：每月一个大日期） ---------------- */
+.song-month { position: relative; padding-bottom: 20px; }
+.song-month::before {
+  content: '';
+  position: absolute;
+  left: -17px;
+  top: 9px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 0 3px #dbeafe;
 }
-.song-group-label { font-size: 14px; font-weight: 600; }
-.song-group-count { font-size: 12px; color: var(--text-sub); }
+.song-month-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding-bottom: 6px;
+}
+/* 大日期：年份大号，月份跟在小字里 */
+.song-month-year { font-size: 24px; font-weight: 700; line-height: 1; color: var(--text); }
+.song-month-month { font-size: 13px; font-weight: 600; color: var(--text-sub); }
+.song-month-count { margin-left: auto; font-size: 12px; color: var(--text-light); }
 .song-row {
   display: grid;
   grid-template-columns: 44px 1fr 120px 130px 52px;

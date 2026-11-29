@@ -40,12 +40,13 @@
       }).join('');
 
       return '' +
-        '<div class="song-group" id="ym-' + UI.escapeHtml(group.yearMonth || '') + '">' +
-          '<div class="song-group-head">' +
-            '<span class="song-group-label">' + UI.escapeHtml(group.label || group.yearMonth || '') + '</span>' +
-            '<span class="song-group-count">共 ' + songs.length + ' 首</span>' +
+        '<div class="song-month" id="ym-' + UI.escapeHtml(group.yearMonth || '') + '">' +
+          '<div class="song-month-head">' +
+            '<span class="song-month-year">' + (group.year || '') + '</span>' +
+            '<span class="song-month-month">年 ' + (group.month || '') + ' 月</span>' +
+            '<span class="song-month-count">共 ' + songs.length + ' 首</span>' +
           '</div>' +
-          '<div class="song-group-body">' +
+          '<div class="song-month-body">' +
             '<div class="song-row song-row-head">' +
               '<span>序号</span><span>歌曲</span><span>歌手</span><span>导入时间</span><span></span>' +
             '</div>' +
