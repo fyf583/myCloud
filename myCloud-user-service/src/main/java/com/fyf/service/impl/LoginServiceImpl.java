@@ -19,6 +19,7 @@ import com.fyf.util.UserContext;
 
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 @Service
 public class LoginServiceImpl implements LoginService {
@@ -33,6 +34,11 @@ public class LoginServiceImpl implements LoginService {
 
     public static final String LOGIN_KEY_PREFIX = "login:token:";
     public static final String LOGIN_KEY_CAPTCHA = "login:captcha:";
+
+    /** 邮箱格式：与 RegisterDTO 上的 @Pattern 一致，服务层再兜底校验一次 */
+    private static final Pattern EMAIL_PATTERN =
+            Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
+    private static final int EMAIL_MAX_LENGTH = 100;
 
     /**
      * 登录方法
@@ -74,6 +80,14 @@ public class LoginServiceImpl implements LoginService {
         if(!password.equals(password2)){
             throw new LoginException("两次密码不同");
         }
+        String email = registerDTO.getEmail();
+        if(email == null || email.isBlank()){
+            throw new LoginException("邮箱不能为空");
+        }
+        email = email.trim();
+        if(email.length() > EMAIL_MAX_LENGTH || !EMAIL_PATTERN.matcher(email).matches()){
+            throw new LoginException("邮箱格式不正确");
+        }
         String captcha = registerDTO.getCaptcha();
         String captchaKey = registerDTO.getCaptchaKey();
         Long result = stringRedisTemplate.execute(checkCaptchaScript,
@@ -85,7 +99,7 @@ public class LoginServiceImpl implements LoginService {
         User user = User.builder()
                 .username(userName)
                 .password(passwordEncoder.encode(password))
-                .phone(registerDTO.getPhone())
+                .email(email)
                 .status(UserStatusEnum.NORMAL.getCode())
                 .build();
         loginMapper.insertUser(user);

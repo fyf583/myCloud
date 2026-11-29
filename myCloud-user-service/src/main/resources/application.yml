@@ -9,6 +9,11 @@ spring:
     password: fyf58333
   application:
     name: mycloud-user-service
+  servlet:
+    multipart:
+      # 头像上传：前端会先压缩到 256px（~20KB），这里保留 2MB 兜底
+      max-file-size: 2MB
+      max-request-size: 3MB
   cloud:
     nacos:
       discovery:

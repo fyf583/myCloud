@@ -22,8 +22,13 @@ public class RegisterDTO {
     @NotBlank(message = "确认密码不能为空")
     private String password2;
 
-    @Pattern(regexp = "^1[3-9]\\d{9}$", message = "手机号格式不正确")
-    private String phone;
+    /**
+     * 邮箱：长度 <= 100。
+     * 格式由 @Pattern 校验（hibernate-validator 在 classpath 上，@Valid 生效），
+     * LoginServiceImpl#register 里还做了一次同样的兜底校验。
+     */
+    @Pattern(regexp = "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$", message = "邮箱格式不正确")
+    private String email;
 
     @NotBlank(message = "验证码不能为空")
     private String captcha;

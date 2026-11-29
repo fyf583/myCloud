@@ -2,7 +2,7 @@
  * pages/login.js —— 登录 / 注册页逻辑
  * 校验规则与后端 DTO 注解保持一致：
  *   RegisterDTO：username @NotBlank、password @NotBlank + @Size(min=6)、password2 @NotBlank、
- *                phone @Pattern(^1[3-9]\d{9}$)、captcha @NotBlank、captchaKey @NotBlank
+ *                email 邮箱格式（后端 LoginServiceImpl 里手动校验）、captcha @NotBlank、captchaKey @NotBlank
  *   LoginDTO   ：username @NotBlank、password @NotBlank
  */
 (function () {
@@ -97,7 +97,7 @@
     const username = $('regUsername').value.trim();
     const password = $('regPassword').value;
     const password2 = $('regPassword2').value;
-    const phone = $('regPhone').value.trim();
+    const email = $('regEmail').value.trim();
     const captcha = $('regCaptcha').value.trim();
     const captchaKey = captchaKeyInput.value;
 
@@ -105,8 +105,8 @@
     if (!password) return showError(registerErr, '请输入密码');
     if (password.length < 6) return showError(registerErr, '密码至少 6 位');
     if (password !== password2) return showError(registerErr, '两次输入的密码不一致');
-    if (!phone) return showError(registerErr, '请输入手机号');
-    if (!/^1[3-9]\d{9}$/.test(phone)) return showError(registerErr, '手机号格式不正确');
+    if (!email) return showError(registerErr, '请输入邮箱');
+    if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email)) return showError(registerErr, '邮箱格式不正确');
     if (!captcha) return showError(registerErr, '请输入验证码');
     if (!captchaKey) return showError(registerErr, '验证码已失效，请点击方块刷新');
 
@@ -117,7 +117,7 @@
         username: username,
         password: password,
         password2: password2,
-        phone: phone,
+        email: email,
         captcha: captcha,
         captchaKey: captchaKey
       });

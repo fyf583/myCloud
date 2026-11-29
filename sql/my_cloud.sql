@@ -18,12 +18,13 @@ CREATE TABLE IF NOT EXISTS `user` (
   `id` int NOT NULL AUTO_INCREMENT,
   `username` varchar(20) NOT NULL,
   `password` varchar(100) NOT NULL COMMENT 'BCrypt 密文，长度必须 >= 60',
-  `phone` varchar(20) NOT NULL,
+  `email` varchar(100) NOT NULL COMMENT '邮箱（注册时填写，格式由服务端校验）',
   `status` int NOT NULL DEFAULT '1',
   `create_time` datetime NOT NULL,
   `update_time` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `user_pk` (`username`)
+  UNIQUE KEY `user_pk` (`username`),
+  UNIQUE KEY `uk_user_email` (`email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ------------------------------------------------------------

@@ -22,7 +22,7 @@ public class User {
 
     private Integer status;
 
-    private String phone;
+    private String email;
 
     @AutoFill(value = OperateType.INSERT)
     private LocalDateTime createTime;

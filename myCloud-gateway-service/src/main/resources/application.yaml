@@ -23,7 +23,8 @@ spring:
           # uri: lb://mycloud-user-service        # 装了 Nacos 并开启服务发现后改回这行
           uri: http://localhost:8081
           predicates:
-            - Path=/auth/**
+            # /auth/** 登录注册；/user/** 当前用户资料（含头像）
+            - Path=/auth/**,/user/**
           filters:
             - StripPrefix=0
         - id: mycloud-message-service
