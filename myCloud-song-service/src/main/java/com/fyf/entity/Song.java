@@ -20,7 +20,7 @@ public class Song {
 
     private Long userId;
 
-    /** 序号（批量导入时取图片中的序号，未提供则按导入顺序） */
+    /** 序号（由程序统计，每个用户从 1 递增） */
     private Integer sortNo;
 
     /** 歌曲名称 */
@@ -28,6 +28,9 @@ public class Song {
 
     /** 歌手 */
     private String singer;
+
+    /** 封面：图片链接或小尺寸 data URL，null 表示不显示 */
+    private String cover;
 
     /** 1 正常、2 已删除 */
     private Integer status;

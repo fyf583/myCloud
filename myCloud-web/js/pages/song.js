@@ -29,6 +29,9 @@
       const rows = songs.map(function (song) {
         return '' +
           '<div class="song-row">' +
+            '<span class="song-cover">' +
+              (song.cover ? '<img src="' + UI.escapeHtml(song.cover) + '" alt="封面">' : '') +
+            '</span>' +
             '<span class="song-no">' + (song.sortNo || '—') + '</span>' +
             '<span class="song-name" title="' + UI.escapeHtml(song.songName || '') + '">' +
               UI.escapeHtml(song.songName || '未命名') + '</span>' +
@@ -47,7 +50,8 @@
           '</div>' +
           '<div class="song-group-body">' +
             '<div class="song-row song-row-head">' +
-              '<span>序号</span><span>歌曲</span><span>歌手</span><span>导入时间</span><span></span>' +
+              '<span>封面</span><span>序号</span><span>歌曲</span><span>歌手</span>' +
+              '<span>导入时间</span><span></span>' +
             '</div>' +
             rows +
           '</div>' +
@@ -74,36 +78,105 @@
 
   /* ---------------- 手动添加 ---------------- */
   $('btnNewSong').addEventListener('click', function () {
-    UI.modal({
+    let coverData = '';   // 本地选图后压缩得到的 data URL
+
+    const modal = UI.modal({
       title: '添加歌曲',
       body:
         '<div class="form-item"><label class="form-label">歌曲名称<span class="required">*</span></label>' +
         '<input class="input" id="inSongName" maxlength="100" placeholder="例如：晴天"></div>' +
         '<div class="form-item"><label class="form-label">歌手</label>' +
         '<input class="input" id="inSinger" maxlength="50" placeholder="选填，例如：周杰伦"></div>' +
-        '<div class="form-item"><label class="form-label">序号</label>' +
-        '<input class="input" id="inSortNo" inputmode="numeric" placeholder="选填，留空自动排在最后"></div>' +
-        '<p class="form-tip">导入时间由系统记录；歌单只保存信息，不需要音频文件</p>',
+        '<div class="form-item"><label class="form-label">封面</label>' +
+          '<div class="cover-picker">' +
+            '<div class="cover-preview" id="coverPreview"></div>' +
+            '<div class="cover-actions">' +
+              '<button class="btn btn-ghost btn-sm" type="button" id="btnPickCover">选择图片</button>' +
+              '<button class="btn btn-ghost btn-sm" type="button" id="btnClearCover">清除</button>' +
+            '</div>' +
+            '<input type="file" id="coverFile" class="hidden" accept="image/*">' +
+          '</div>' +
+          '<input class="input mt-8" id="coverUrl" maxlength="500" placeholder="或粘贴图片链接 https://...">' +
+          '<p class="form-tip">本地图片会压缩到 96×96 再保存；不选封面则列表里显示空白</p>' +
+        '</div>' +
+        '<p class="form-tip">序号由系统自动统计，导入时间自动记录，无需填写</p>',
       okText: '添加',
       onOk: async function (bodyEl) {
         const songName = bodyEl.querySelector('#inSongName').value.trim();
         const singer = bodyEl.querySelector('#inSinger').value.trim();
-        const sortNoRaw = bodyEl.querySelector('#inSortNo').value.trim();
+        const coverUrl = bodyEl.querySelector('#coverUrl').value.trim();
 
         if (!songName) { UI.toast('请填写歌曲名称', 'warning'); return false; }
         const payload = { songName: songName, singer: singer };
-        if (sortNoRaw) {
-          const no = Number(sortNoRaw);
-          if (!Number.isFinite(no) || no <= 0) { UI.toast('序号需要是正整数', 'warning'); return false; }
-          payload.sortNo = Math.floor(no);
-        }
+        const cover = coverUrl || coverData;
+        if (cover) payload.cover = cover;
 
         await Http.post(CONFIG.API.song, payload);
         UI.toast('已添加', 'success');
         await load();
       }
     });
+
+    // 封面：本地选图 -> 压缩成 96px 小图
+    const fileInput = modal.body.querySelector('#coverFile');
+    const preview = modal.body.querySelector('#coverPreview');
+    modal.body.querySelector('#btnPickCover').addEventListener('click', function () {
+      fileInput.click();
+    });
+    modal.body.querySelector('#btnClearCover').addEventListener('click', function () {
+      coverData = '';
+      preview.innerHTML = '';
+      modal.body.querySelector('#coverUrl').value = '';
+    });
+    fileInput.addEventListener('change', async function () {
+      const file = fileInput.files && fileInput.files[0];
+      fileInput.value = '';
+      if (!file) return;
+      if (!/^image\//i.test(file.type)) {
+        UI.toast('请选择图片文件', 'warning');
+        return;
+      }
+      try {
+        coverData = await compressCover(file, 96, 0.8);
+        preview.innerHTML = '<img src="' + coverData + '" alt="封面预览">';
+        modal.body.querySelector('#coverUrl').value = '';
+      } catch (e) {
+        UI.toast('图片处理失败，换一张试试', 'error');
+      }
+    });
   });
+
+  /** 封面压缩：等比缩到 96px 以内，转 JPEG（先铺白底，透明 PNG 不会变黑） */
+  function compressCover(file, size, quality) {
+    return new Promise(function (resolve, reject) {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = function () {
+        try {
+          const scale = Math.min(1, size / Math.max(img.width, img.height));
+          const width = Math.max(1, Math.round(img.width * scale));
+          const height = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, width, height);
+          ctx.drawImage(img, 0, 0, width, height);
+          URL.revokeObjectURL(url);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        } catch (e) {
+          URL.revokeObjectURL(url);
+          reject(e);
+        }
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        reject(new Error('IMAGE_PROCESS_FAILED'));
+      };
+      img.src = url;
+    });
+  }
 
   /* ---------------- 删除 ---------------- */
   groupsEl.addEventListener('click', async function (event) {
@@ -187,7 +260,7 @@
     // 粘贴文本解析
     bodyEl.querySelector('#btnParseText').addEventListener('click', function () {
       const text = bodyEl.querySelector('#ocrText').value;
-      const rows = parsePlaylistText(text, 1);
+      const rows = parsePlaylistText(text);
       if (!rows.length) {
         UI.toast('没有解析到歌曲，请检查内容格式', 'warning');
         return;
@@ -212,12 +285,12 @@
       return;
     }
     box.innerHTML =
-      '<div class="import-preview-head">识别结果（可直接修改，共 ' + rows.length + ' 首）</div>' +
+      '<div class="import-preview-head">识别结果（可直接修改，共 ' + rows.length + ' 首，序号由系统自动统计）</div>' +
       '<div class="import-preview-list">' +
-        rows.map(function (r) {
+        rows.map(function (r, i) {
           return '' +
             '<div class="import-preview-row">' +
-              '<input class="input import-no" inputmode="numeric" value="' + (r.sortNo || '') + '">' +
+              '<span class="import-index">' + (i + 1) + '</span>' +
               '<input class="input import-name" maxlength="100" placeholder="歌曲名称" value="' +
                 UI.escapeHtml(r.songName || '') + '">' +
               '<input class="input import-singer" maxlength="50" placeholder="歌手" value="' +
@@ -236,7 +309,7 @@
       return;
     }
     const head = box.querySelector('.import-preview-head');
-    if (head) head.textContent = '识别结果（可直接修改，共 ' + left + ' 首）';
+    if (head) head.textContent = '识别结果（可直接修改，共 ' + left + ' 首，序号由系统自动统计）';
   }
 
   /** 从预览区读取用户最终确认的行（空歌名直接丢掉） */
@@ -245,11 +318,7 @@
     bodyEl.querySelectorAll('.import-preview-row').forEach(function (row) {
       const songName = row.querySelector('.import-name').value.trim();
       if (!songName) return;
-      rows.push({
-        sortNo: Number(row.querySelector('.import-no').value) || 0,
-        songName: songName,
-        singer: row.querySelector('.import-singer').value.trim()
-      });
+      rows.push({ songName: songName, singer: row.querySelector('.import-singer').value.trim() });
     });
     return rows;
   }
@@ -263,23 +332,18 @@
   const HEADER_WORDS = ['序号', '歌曲', '歌名', '歌手', '音乐', '播放', '全部', '歌单',
     '我的歌单', '排序', '名称', '时长', '专辑', '最近播放'];
 
-  function parsePlaylistText(text, startNo) {
+  function parsePlaylistText(text) {
     const rows = [];
     const seen = {};
-    let seq = startNo || 1;
 
     String(text || '').split(/\r?\n/).forEach(function (raw) {
       let line = String(raw).replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
       if (!line) return;
       if (line.length > 100) line = line.slice(0, 100);
 
-      // 行首序号：1 / 1. / 1、/ 1: 等
-      let no = 0;
-      const noMatch = line.match(/^(\d{1,4})\s*[.、,:：)）]?\s+(.+)$/);
-      if (noMatch) {
-        no = Number(noMatch[1]);
-        line = noMatch[2].trim();
-      }
+      // 行首序号（1 / 1. / 1、/ 1:）只用来分隔，不参与入库：序号由服务端统计
+      const noMatch = line.match(/^\d{1,4}\s*[.、,:：)）]?\s+(.+)$/);
+      if (noMatch) line = noMatch[1].trim();
       if (!line || /^\d+$/.test(line)) return;
       if (HEADER_WORDS.some(function (w) { return line.indexOf(w) === 0; })) return;
 
@@ -309,14 +373,13 @@
       if (seen[key]) return;
       seen[key] = 1;
 
-      rows.push({ sortNo: no || seq, songName: name, singer: singer });
-      seq++;
+      rows.push({ songName: name, singer: singer });
     });
 
     return rows;
   }
 
-  /** 多张图片的结果合并去重，缺序号的按顺序补齐 */
+  /** 多张图片的结果合并去重（序号由服务端统一下发） */
   function mergeRows(base, more) {
     const out = base.slice();
     const seen = {};
@@ -327,7 +390,6 @@
       seen[key] = 1;
       out.push(r);
     });
-    out.forEach(function (r, i) { if (!r.sortNo) r.sortNo = i + 1; });
     return out;
   }
 
@@ -406,7 +468,7 @@
         statusEl.textContent = '识别第 ' + (i + 1) + '/' + files.length + ' 张…';
         const result = await worker.recognize(files[i]);
         const text = (result && result.data && result.data.text) || '';
-        rows = mergeRows(rows, parsePlaylistText(text, rows.length + 1));
+        rows = mergeRows(rows, parsePlaylistText(text));
       }
 
       if (!rows.length) {

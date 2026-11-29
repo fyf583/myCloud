@@ -139,7 +139,7 @@
 .song-group-count { font-size: 12px; color: var(--text-sub); }
 .song-row {
   display: grid;
-  grid-template-columns: 52px 1fr 130px 140px 52px;
+  grid-template-columns: 40px 40px 1fr 120px 130px 52px;
   gap: 8px;
   align-items: center;
   padding: 8px 6px;
@@ -147,6 +147,9 @@
   font-size: 13px;
 }
 .song-row-head { border-top: none; color: var(--text-sub); font-size: 12px; }
+/* 封面：没有图片时保持空白（不画占位图） */
+.song-cover { width: 32px; height: 32px; border-radius: 6px; overflow: hidden; display: block; }
+.song-cover img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 6px; }
 .song-no { color: var(--text-sub); }
 .song-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .song-singer { color: var(--text-sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -179,7 +182,7 @@
 }
 .import-preview-row {
   display: grid;
-  grid-template-columns: 56px 1fr 120px 44px;
+  grid-template-columns: 30px 1fr 110px 44px;
   gap: 6px;
   align-items: center;
   padding: 6px;
@@ -187,6 +190,20 @@
 }
 .import-preview-row:first-child { border-top: none; }
 .import-preview-row .input { padding: 5px 8px; }
+.import-index { color: var(--text-sub); font-size: 12px; text-align: center; }
+
+/* 封面选择（添加歌曲弹窗） */
+.cover-picker { display: flex; align-items: center; gap: 12px; }
+.cover-preview {
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #f8fafc;
+  border: 1px dashed var(--border);
+}
+.cover-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cover-actions { display: flex; gap: 8px; }
 
 /* ---------------- 容器 ---------------- */
 .container {

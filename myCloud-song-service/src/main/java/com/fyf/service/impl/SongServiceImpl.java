@@ -41,6 +41,9 @@ public class SongServiceImpl implements SongService {
     /** 单次批量导入上限，避免一张图识别出几千行把库写爆 */
     private static final int MAX_BATCH_SIZE = 200;
 
+    /** 封面最大字符数：前端会把本地图片压到 96px（约 5KB base64），这里给足余量 */
+    private static final int MAX_COVER_LENGTH = 50000;
+
     @Resource
     private SongMapper songMapper;
 
@@ -79,8 +82,8 @@ public class SongServiceImpl implements SongService {
         if (songSaveDTO == null) {
             throw new SongException("歌曲信息不能为空");
         }
-        int sortNo = resolveSortNo(songSaveDTO.getSortNo(), nextSortNo(userId));
-        Song song = buildSong(userId, songSaveDTO, sortNo);
+        // 序号由服务端统计：取当前最大序号 +1
+        Song song = buildSong(userId, songSaveDTO, nextSortNo(userId));
         if (songMapper.insertSong(song) != 1) {
             throw new SongException("添加歌曲失败");
         }
@@ -100,33 +103,14 @@ public class SongServiceImpl implements SongService {
         // 同一批共用一个导入时间，保证年月分组一致
         LocalDateTime importTime = LocalDateTime.now();
         List<Song> rows = new ArrayList<>();
-        // 图片里自带序号时优先用图片的；没有序号的排在这些序号之后，且不重复
-        int maxGiven = 0;
-        java.util.Set<Integer> usedNo = new java.util.HashSet<>();
-        for (SongSaveDTO dto : songs) {
-            if (dto != null && dto.getSortNo() != null && dto.getSortNo() > 0) {
-                usedNo.add(dto.getSortNo());
-                maxGiven = Math.max(maxGiven, dto.getSortNo());
-            }
-        }
-
-        int autoNo = maxGiven + 1;
+        // 序号统一由服务端统计：从「当前最大序号 +1」开始，按导入顺序连续递增
+        int nextNo = nextSortNo(userId);
         for (SongSaveDTO dto : songs) {
             // 识别结果里可能有空行，跳过而不是整批失败
             if (dto == null || dto.getSongName() == null || dto.getSongName().isBlank()) {
                 continue;
             }
-            int sortNo;
-            if (dto.getSortNo() != null && dto.getSortNo() > 0) {
-                sortNo = dto.getSortNo();
-            } else {
-                while (usedNo.contains(autoNo)) {
-                    autoNo++;
-                }
-                sortNo = autoNo++;
-            }
-
-            Song song = buildSong(userId, dto, sortNo);
+            Song song = buildSong(userId, dto, nextNo++);
             // 批量插入不经过 AutoFill 切面（参数是 List），导入时间在这里统一赋值
             song.setCreateTime(importTime);
             rows.add(song);
@@ -160,16 +144,12 @@ public class SongServiceImpl implements SongService {
         song.setSortNo(sortNo);
         song.setSongName(validateSongName(dto.getSongName()));
         song.setSinger(resolveSinger(dto.getSinger()));
+        song.setCover(resolveCover(dto.getCover()));
         song.setStatus(SongStatusEnum.NORMAL.getCode());
         return song;
     }
 
-    /** 序号兜底：没传（或 <=0）时用 fallback（批量导入按顺序、手动添加取当前最大 +1） */
-    private int resolveSortNo(Integer sortNo, int fallback) {
-        return sortNo != null && sortNo > 0 ? sortNo : fallback;
-    }
-
-    /** 手动添加时，新歌排在最后：取当前最大序号 +1 */
+    /** 手动添加 / 批量导入时，新歌接在已有序号后面 */
     private int nextSortNo(Long userId) {
         int max = 0;
         for (SongDTO song : songMapper.getSongs(userId, SongStatusEnum.NORMAL.getCode())) {
@@ -200,6 +180,27 @@ public class SongServiceImpl implements SongService {
         String trimmed = singer.trim();
         if (trimmed.length() > MAX_SINGER_LENGTH) {
             throw new SongException("歌手名称不能超过 " + MAX_SINGER_LENGTH + " 个字符");
+        }
+        return trimmed;
+    }
+
+    /**
+     * 封面：可为空（null 表示不显示，前端留空白）；
+     * 允许 http(s) 图片链接，或前端压缩后的小图 data URL
+     */
+    private String resolveCover(String cover) {
+        if (cover == null || cover.isBlank()) {
+            return null;
+        }
+        String trimmed = cover.trim();
+        if (trimmed.length() > MAX_COVER_LENGTH) {
+            throw new SongException("封面图片太大，请换一张小一些的图片");
+        }
+        String lower = trimmed.toLowerCase(java.util.Locale.ROOT);
+        boolean isUrl = lower.startsWith("http://") || lower.startsWith("https://");
+        boolean isDataUrl = lower.startsWith("data:image/");
+        if (!isUrl && !isDataUrl) {
+            throw new SongException("封面只支持图片链接或上传的图片");
         }
         return trimmed;
     }

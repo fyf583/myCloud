@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
 public class SongDTO {
     private Long id;
 
-    /** 序号 */
+    /** 序号（程序自动统计） */
     private Integer sortNo;
 
     /** 歌曲名称 */
@@ -23,6 +23,9 @@ public class SongDTO {
 
     /** 歌手 */
     private String singer;
+
+    /** 封面：图片链接或 data URL，null 时前端显示空白 */
+    private String cover;
 
     /** 导入时间 */
     private LocalDateTime createTime;
