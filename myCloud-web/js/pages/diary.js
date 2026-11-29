@@ -4,7 +4,8 @@
  */
 (function () {
   if (!Auth.requireLogin()) return;
-  Auth.initTopbar('diary');
+  Auth.initTopbar('diary', { hideNav: true });
+  Auth.initSideDock('diary');
 
   const $ = function (id) { return document.getElementById(id); };
   const listEl = $('diaryList');
@@ -14,9 +15,11 @@
 
   function renderList() {
     if (!state.items.length) {
+      listEl.classList.add('is-empty');
       listEl.innerHTML = UI.emptyHTML('还没有日记，写下第一篇吧', '📔');
       return;
     }
+    listEl.classList.remove('is-empty');
     listEl.innerHTML = state.items.map(function (d) {
       return '' +
         '<div class="timeline-item">' +

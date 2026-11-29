@@ -6,10 +6,11 @@
  */
 (function () {
   if (!Auth.requireLogin()) return;
-  Auth.initTopbar('album');
+  Auth.initTopbar('album', { hideNav: true });
+  Auth.initSideDock('album');
 
   const $ = function (id) { return document.getElementById(id); };
-  const grid = $('photoGrid');
+  const listEl = $('albumList');
   const moreWrap = $('loadMoreWrap');
 
   const state = { items: [], cursorId: null, cursorTime: null, hasMore: true, loading: false };
@@ -21,21 +22,33 @@
     return CONFIG.BASE_URL + (url.charAt(0) === '/' ? url : '/' + url);
   }
 
+  /** 列表结构与日记保持一致：内容在左、操作在右、底部 #id · 时间 */
   function renderList() {
     if (!state.items.length) {
-      grid.innerHTML = UI.emptyHTML('相册还没有照片', '🖼️');
+      listEl.classList.add('is-empty');
+      listEl.innerHTML = UI.emptyHTML('相册还没有照片', '🖼️');
       return;
     }
-    grid.innerHTML = state.items.map(function (p) {
+    listEl.classList.remove('is-empty');
+    listEl.innerHTML = state.items.map(function (p) {
       const url = UI.escapeHtml(absoluteUrl(p.url));
+      const name = UI.escapeHtml(p.photoName || '未命名');
       return '' +
-        '<div class="photo-card" data-id="' + p.id + '" data-view="' + url + '" data-title="' + UI.escapeHtml(p.photoName || '') + '">' +
-          '<img src="' + url + '" alt="' + UI.escapeHtml(p.photoName || '') + '"' +
-               ' style="width:100%;height:130px;object-fit:cover;background:#eff6ff" ' +
-               'onerror="this.remove()">' +
-          '<button class="del" data-del="' + p.id + '" type="button" title="删除">&times;</button>' +
-          '<div class="meta">' + UI.escapeHtml(p.photoName || '未命名') + '</div>' +
-          '<div class="meta" style="padding-top:0;color:#9ca3af">' + UI.escapeHtml(UI.formatTime(p.createTime)) + '</div>' +
+        '<div class="timeline-item">' +
+          '<div class="list-item-main" style="align-items:flex-start;gap:12px">' +
+            '<div class="timeline-thumb" data-view="' + url + '" data-title="' + name + '">🖼️' +
+              '<img src="' + url + '" alt="' + name + '" onerror="this.remove()">' +
+            '</div>' +
+            '<div class="timeline-body">' +
+              '<div class="timeline-name" data-view="' + url + '" data-title="' + name + '">' + name + '</div>' +
+              '<div class="timeline-sub">' + UI.escapeHtml(p.description || '—') + '</div>' +
+            '</div>' +
+            '<div class="timeline-actions">' +
+              '<button class="btn-text btn-sm" data-view="' + url + '" data-title="' + name + '" type="button">查看</button>' +
+              '<button class="btn-text danger btn-sm" data-del="' + p.id + '" type="button">删除</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="list-item-meta">#' + p.id + ' · ' + UI.escapeHtml(UI.formatTime(p.createTime)) + '</div>' +
         '</div>';
     }).join('');
   }
@@ -77,7 +90,7 @@
       renderMore(state.hasMore ? 'more' : 'end');
     } catch (e) {
       renderMore('error');
-      if (!state.items.length) grid.innerHTML = UI.emptyHTML('加载失败：' + (e.message || ''), '⚠️');
+      if (!state.items.length) listEl.innerHTML = UI.emptyHTML('加载失败：' + (e.message || ''), '⚠️');
     } finally {
       state.loading = false;
     }
@@ -113,7 +126,7 @@
   });
 
   /* ---------------- 查看 / 删除 ---------------- */
-  grid.addEventListener('click', async function (event) {
+  listEl.addEventListener('click', async function (event) {
     const delBtn = event.target.closest('[data-del]');
     if (delBtn) {
       const id = delBtn.getAttribute('data-del');

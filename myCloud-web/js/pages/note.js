@@ -1,12 +1,12 @@
 /**
  * pages/note.js —— 笔记本
- * 接口：GET/POST /note、GET/POST /note/{noteId}、POST /note/group、
+ * 接口：GET/POST /note、GET/POST /note/{noteId}、GET/POST /note/group、
  *       POST /note/{noteId}/group?typeId=xxx、POST /note/rm/{noteId}
- * 说明：后端未实现时，由 js/mock.js 提供数据（CONFIG.USE_MOCK = true）。
  */
 (function () {
   if (!Auth.requireLogin()) return;
-  Auth.initTopbar('note');
+  Auth.initTopbar('note', { hideNav: true });
+  Auth.initSideDock('note');
 
   const $ = function (id) { return document.getElementById(id); };
   const listEl = $('noteList');
@@ -39,10 +39,12 @@
   }
 
   function renderGroups() {
-    const items = ['<div class="side-item' + (state.groupId === null ? ' active' : '') + '" data-gid="">全部笔记</div>'];
+    // 分组改成顶部 chip 筛选：不再占用左侧一整列，避免和左侧悬浮导航形成两套侧栏
+    const items = ['<button class="chip' + (state.groupId === null ? ' active' : '') +
+      '" type="button" data-gid="">全部笔记</button>'];
     state.groups.forEach(function (g) {
-      items.push('<div class="side-item' + (state.groupId === g.id ? ' active' : '') + '" data-gid="' + g.id + '">' +
-        UI.escapeHtml(g.groupName) + '</div>');
+      items.push('<button class="chip' + (state.groupId === g.id ? ' active' : '') +
+        '" type="button" data-gid="' + g.id + '">' + UI.escapeHtml(g.groupName) + '</button>');
     });
     $('groupList').innerHTML = items.join('');
   }
@@ -80,16 +82,18 @@
       : state.notes.filter(function (n) { return n.typeId === state.groupId; });
 
     if (!list.length) {
+      listEl.classList.add('is-empty');
       listEl.innerHTML = UI.emptyHTML('这里还没有笔记', '📒');
       return;
     }
+    listEl.classList.remove('is-empty');
 
     listEl.innerHTML = list.map(function (n) {
       return '' +
-        '<div class="list-item">' +
-          '<div class="list-item-main">' +
-            '<div class="list-item-title" style="white-space:pre-wrap">' + UI.escapeHtml(n.note) + '</div>' +
-            '<div style="display:flex;gap:2px;flex-shrink:0">' +
+        '<div class="timeline-item">' +
+          '<div class="list-item-main" style="align-items:flex-start">' +
+            '<div class="timeline-text" style="flex:1;min-width:0">' + UI.escapeHtml(n.note) + '</div>' +
+            '<div class="timeline-actions">' +
               '<button class="btn-text btn-sm" data-edit="' + n.id + '" type="button">编辑</button>' +
               '<button class="btn-text btn-sm" data-move="' + n.id + '" type="button">分组</button>' +
               '<button class="btn-text danger btn-sm" data-del="' + n.id + '" type="button">删除</button>' +

@@ -4,19 +4,19 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>相册 · myCloud</title>
-  <link rel="stylesheet" href="css/base.css?v=20261129a">
-  <link rel="stylesheet" href="css/layout.css?v=20261129a">
+  <link rel="stylesheet" href="css/base.css?v=20261130g">
+  <link rel="stylesheet" href="css/layout.css?v=20261130g">
 </head>
 <body>
 
 <header class="topbar" id="topbar"></header>
 
-<main class="container">
+<main class="container container-narrow">
   <div class="page-head">
     <div>
       <h3 class="page-title">相册</h3>
       <p class="page-desc">
-        上传照片后可在照片墙浏览，点开可看大图，删除后不再展示；
+        上传照片后可点开查看大图，删除后不再展示；
         按上传时间倒序排列，向下滚动自动加载更多。
       </p>
     </div>
@@ -25,21 +25,21 @@
 
   <section class="card">
     <div class="card-head">
-      <span id="albumTitle">照片墙</span>
+      <span id="albumTitle">照片列表</span>
       <button class="btn btn-ghost btn-sm" id="btnRefresh" type="button">刷新</button>
     </div>
     <div class="card-body">
-      <div class="photo-grid" id="photoGrid"></div>
+      <div class="timeline" id="albumList"></div>
       <div class="load-more" id="loadMoreWrap"></div>
     </div>
   </section>
 </main>
 
-<script src="js/config.js?v=20261129a"></script>
-<script src="js/ui.js?v=20261129a"></script>
-<script src="js/request.js?v=20261129a"></script>
-<script src="js/mock.js?v=20261129a"></script>
-<script src="js/auth.js?v=20261129a"></script>
-<script src="js/pages/album.js?v=20261129a"></script>
+<script src="js/config.js?v=20261130g"></script>
+<script src="js/ui.js?v=20261130g"></script>
+<script src="js/request.js?v=20261130g"></script>
+<script src="js/mock.js?v=20261130g"></script>
+<script src="js/auth.js?v=20261130g"></script>
+<script src="js/pages/album.js?v=20261130g"></script>
 </body>
 </html>

@@ -6,7 +6,8 @@
  */
 (function () {
   if (!Auth.requireLogin()) return;
-  Auth.initTopbar('song');
+  Auth.initTopbar('song', { hideNav: true });
+  Auth.initSideDock('song');
 
   const $ = function (id) { return document.getElementById(id); };
   const groupsEl = $('songGroups');

@@ -7,7 +7,8 @@
  */
 (function () {
   if (!Auth.requireLogin()) return;
-  Auth.initTopbar('message');
+  Auth.initTopbar('message', { hideNav: true });
+  Auth.initSideDock('message');
 
   const $ = function (id) { return document.getElementById(id); };
   const listEl = $('messageList');

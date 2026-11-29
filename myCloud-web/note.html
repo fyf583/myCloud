@@ -4,14 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>笔记本 · myCloud</title>
-  <link rel="stylesheet" href="css/base.css?v=20261129a">
-  <link rel="stylesheet" href="css/layout.css?v=20261129a">
+  <link rel="stylesheet" href="css/base.css?v=20261130g">
+  <link rel="stylesheet" href="css/layout.css?v=20261130g">
 </head>
 <body>
 
 <header class="topbar" id="topbar"></header>
 
-<main class="container">
+<main class="container container-narrow">
   <div class="page-head">
     <div>
       <h3 class="page-title">笔记本</h3>
@@ -23,37 +23,27 @@
     <button class="btn btn-primary" id="btnNewNote" type="button">+ 新建笔记</button>
   </div>
 
-  <div class="split-layout">
-    <!-- 分组 -->
-    <aside class="card">
-      <div class="card-head">
-        <span>分组</span>
-        <button class="btn-text btn-sm" id="btnNewGroup" type="button">+ 新建</button>
-      </div>
-      <div class="card-body" style="padding:10px">
-        <div id="groupList"></div>
-      </div>
-    </aside>
-
-    <!-- 笔记列表 -->
-    <section class="card">
-      <div class="card-head">
-        <span id="noteTitle">全部笔记</span>
+  <section class="card">
+    <div class="card-head">
+      <span id="noteTitle">全部笔记</span>
+      <div class="card-head-actions">
+        <button class="btn-text btn-sm" id="btnNewGroup" type="button">+ 新建分组</button>
         <button class="btn btn-ghost btn-sm" id="btnRefresh" type="button">刷新</button>
       </div>
-      <div class="card-body">
-        <div id="noteList"></div>
-        <div class="load-more" id="loadMoreWrap"></div>
-      </div>
-    </section>
-  </div>
+    </div>
+    <div class="card-body">
+      <div class="chip-bar" id="groupList"></div>
+      <div class="timeline" id="noteList"></div>
+      <div class="load-more" id="loadMoreWrap"></div>
+    </div>
+  </section>
 </main>
 
-<script src="js/config.js?v=20261129a"></script>
-<script src="js/ui.js?v=20261129a"></script>
-<script src="js/request.js?v=20261129a"></script>
-<script src="js/mock.js?v=20261129a"></script>
-<script src="js/auth.js?v=20261129a"></script>
-<script src="js/pages/note.js?v=20261129a"></script>
+<script src="js/config.js?v=20261130g"></script>
+<script src="js/ui.js?v=20261130g"></script>
+<script src="js/request.js?v=20261130g"></script>
+<script src="js/mock.js?v=20261130g"></script>
+<script src="js/auth.js?v=20261130g"></script>
+<script src="js/pages/note.js?v=20261130g"></script>
 </body>
 </html>

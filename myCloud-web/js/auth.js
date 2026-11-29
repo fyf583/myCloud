@@ -134,23 +134,79 @@
     { key: 'song', name: '我的歌单', icon: '🎵', desc: '收藏与播放歌曲', page: 'song.html', done: true }
   ];
 
+  /* ---------------- 左侧悬浮功能导航 ---------------- */
+  /** 导航固定第一项是首页，后面跟各业务模块 */
+  const HOME_ITEM = { key: 'home', name: '首页', icon: '🏠', desc: '回到主页', page: 'home.html' };
+
+  function dockItems() {
+    return [HOME_ITEM].concat(MODULES);
+  }
+
+  /**
+   * 渲染左侧悬浮导航：默认只露 emoji 小图标、透明度降低并缩在屏幕外侧；
+   * 鼠标悬浮或键盘聚焦时由 layout.css 的 .side-dock:hover 展开成完整名称 + 说明。
+   * 用法：页面里放 <aside class="side-dock" id="sideDock"></aside>，再调用本方法。
+   * @param {string} [activeKey] 当前页面对应的模块 key（首页传 'home'），用于高亮
+   */
+  function renderSideDock(activeKey) {
+    const dock = document.getElementById('sideDock');
+    if (!dock) return;
+    dock.innerHTML = dockItems().map(function (m) {
+      return '' +
+        '<a class="side-dock-item' + (m.key === activeKey ? ' active' : '') + '"' +
+          ' href="' + pageUrl(m.page) + '"' +
+          ' title="' + UI.escapeHtml(m.name) + '">' +
+          '<span class="side-dock-icon">' + m.icon + '</span>' +
+          '<span class="side-dock-text">' +
+            '<span class="side-dock-name">' + UI.escapeHtml(m.name) + '</span>' +
+            '<span class="side-dock-desc">' + UI.escapeHtml(m.desc) + '</span>' +
+          '</span>' +
+        '</a>';
+    }).join('');
+  }
+
+  /**
+   * 在页面左侧注入悬浮导航并渲染模块入口（页面里不用再写 <aside> 标签）。
+   * 每个业务页在 requireLogin() 之后调用一次即可，例如：
+   *   Auth.initTopbar('note', { hideNav: true });
+   *   Auth.initSideDock('note');
+   * @param {string} [activeKey] 当前页面对应的模块 key，用于高亮
+   */
+  function initSideDock(activeKey) {
+    let dock = document.getElementById('sideDock');
+    if (!dock) {
+      dock = document.createElement('aside');
+      dock.id = 'sideDock';
+      dock.className = 'side-dock';
+      dock.setAttribute('aria-label', '功能导航');
+      document.body.insertBefore(dock, document.body.firstChild);
+    }
+    renderSideDock(activeKey);
+    return dock;
+  }
+
   /* ---------------- 顶栏 ---------------- */
-  /** 用法：页面里放 <header class="topbar" id="topbar"></header>，然后 Auth.initTopbar('message') */
-  function initTopbar(activeKey) {
+  /**
+   * 用法：页面里放 <header class="topbar" id="topbar"></header>，然后 Auth.initTopbar('message')
+   * @param {string} activeKey 当前页面对应的模块 key，用于高亮
+   * @param {{hideNav?: boolean}} [options] hideNav=true 时不渲染顶栏水平导航（首页改用左侧悬浮导航）
+   */
+  function initTopbar(activeKey, options) {
     const bar = document.getElementById('topbar');
     if (!bar) return;
+    const opts = options || {};
 
     const user = getUser() || {};
     const name = user.username || '用户';
-    const nav = MODULES.map(function (m) {
+    const nav = opts.hideNav ? '' : '<nav class="topbar-nav">' + MODULES.map(function (m) {
       return '<a href="' + pageUrl(m.page) + '"' + (m.key === activeKey ? ' class="active"' : '') + '>' + m.name + '</a>';
-    }).join('');
+    }).join('') + '</nav>';
 
     bar.innerHTML =
       '<div class="topbar-left">' +
         '<a class="brand" href="' + pageUrl('home.html') + '"><span class="logo">云</span>myCloud</a>' +
       '</div>' +
-      '<nav class="topbar-nav">' + nav + '</nav>' +
+      nav +
       '<div class="topbar-right">' +
         '<span class="user-chip"><span class="avatar">' + avatarInner(avatarSrc(user.avatar), name) + '</span>' +
           UI.escapeHtml(name) + '</span>' +
@@ -178,6 +234,8 @@
     logout: logout,
     requireLogin: requireLogin,
     initTopbar: initTopbar,
+    renderSideDock: renderSideDock,
+    initSideDock: initSideDock,
     pageUrl: pageUrl,
     MODULES: MODULES
   };

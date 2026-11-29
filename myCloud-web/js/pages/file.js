@@ -5,10 +5,11 @@
  */
 (function () {
   if (!Auth.requireLogin()) return;
-  Auth.initTopbar('file');
+  Auth.initTopbar('file', { hideNav: true });
+  Auth.initSideDock('file');
 
   const $ = function (id) { return document.getElementById(id); };
-  const tbody = $('fileTableBody');
+  const listEl = $('fileList');
   const moreWrap = $('loadMoreWrap');
 
   const state = { items: [], cursorId: null, cursorTime: null, hasMore: true, loading: false };
@@ -27,26 +28,43 @@
     return (size / 1024 / 1024).toFixed(2) + ' MB';
   }
 
+  /** 按扩展名给个 emoji，比统一的 📄 更好辨认 */
+  function fileIcon(name) {
+    const ext = String(name || '').split('.').pop().toLowerCase();
+    if (['md', 'txt', 'log', 'doc', 'docx'].indexOf(ext) >= 0) return '📝';
+    if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'].indexOf(ext) >= 0) return '🖼️';
+    if (ext === 'pdf') return '📕';
+    if (['zip', 'rar', '7z', 'gz', 'tar'].indexOf(ext) >= 0) return '🗜️';
+    if (['mp3', 'wav', 'flac', 'm4a'].indexOf(ext) >= 0) return '🎵';
+    if (['mp4', 'mov', 'avi', 'mkv'].indexOf(ext) >= 0) return '🎬';
+    if (['java', 'js', 'ts', 'py', 'sql', 'json', 'xml', 'yml', 'yaml', 'html', 'css', 'sh'].indexOf(ext) >= 0) return '💻';
+    return '📄';
+  }
+
+  /** 列表结构与日记保持一致：内容在左、操作在右、底部 #id · 时间 */
   function renderList() {
     if (!state.items.length) {
-      tbody.innerHTML = '<tr><td colspan="6">' + UI.emptyHTML('暂无文件', '📁') + '</td></tr>';
+      listEl.classList.add('is-empty');
+      listEl.innerHTML = UI.emptyHTML('暂无文件', '📁');
       return;
     }
-    tbody.innerHTML = state.items.map(function (f) {
+    listEl.classList.remove('is-empty');
+    listEl.innerHTML = state.items.map(function (f) {
       return '' +
-        '<tr>' +
-          '<td class="text-sub">' + f.id + '</td>' +
-          '<td>' + UI.escapeHtml(f.fileName || '未命名') + '</td>' +
-          '<td class="text-sub">' + UI.escapeHtml(f.description || '—') + '</td>' +
-          '<td class="text-sub">' + formatSize(f.size) + '</td>' +
-          '<td class="text-sub">' + UI.escapeHtml(UI.formatTime(f.createTime)) + '</td>' +
-          '<td>' +
-            '<div class="actions">' +
+        '<div class="timeline-item">' +
+          '<div class="list-item-main" style="align-items:flex-start;gap:12px">' +
+            '<div class="timeline-icon">' + fileIcon(f.fileName) + '</div>' +
+            '<div class="timeline-body">' +
+              '<div class="timeline-name">' + UI.escapeHtml(f.fileName || '未命名') + '</div>' +
+              '<div class="timeline-sub">' + UI.escapeHtml(f.description || '—') + ' · ' + formatSize(f.size) + '</div>' +
+            '</div>' +
+            '<div class="timeline-actions">' +
               '<button class="btn-text btn-sm" data-download="' + f.id + '" type="button">下载</button>' +
               '<button class="btn-text danger btn-sm" data-del="' + f.id + '" type="button">删除</button>' +
             '</div>' +
-          '</td>' +
-        '</tr>';
+          '</div>' +
+          '<div class="list-item-meta">#' + f.id + ' · ' + UI.escapeHtml(UI.formatTime(f.createTime)) + '</div>' +
+        '</div>';
     }).join('');
   }
 
@@ -88,7 +106,7 @@
     } catch (e) {
       renderMore('error');
       if (!state.items.length) {
-        tbody.innerHTML = '<tr><td colspan="6">' + UI.emptyHTML('加载失败：' + (e.message || ''), '⚠️') + '</td></tr>';
+        listEl.innerHTML = UI.emptyHTML('加载失败：' + (e.message || ''), '⚠️');
       }
     } finally {
       state.loading = false;
@@ -125,7 +143,7 @@
   });
 
   /* ---------------- 下载 / 删除 ---------------- */
-  tbody.addEventListener('click', async function (event) {
+  listEl.addEventListener('click', async function (event) {
     const downloadBtn = event.target.closest('[data-download]');
     const delBtn = event.target.closest('[data-del]');
 

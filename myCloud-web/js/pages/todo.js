@@ -5,7 +5,8 @@
  */
 (function () {
   if (!Auth.requireLogin()) return;
-  Auth.initTopbar('todo');
+  Auth.initTopbar('todo', { hideNav: true });
+  Auth.initSideDock('todo');
 
   const $ = function (id) { return document.getElementById(id); };
   const listEl = $('todoList');

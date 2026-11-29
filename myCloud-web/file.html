@@ -4,14 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>文件分享 · myCloud</title>
-  <link rel="stylesheet" href="css/base.css?v=20261129a">
-  <link rel="stylesheet" href="css/layout.css?v=20261129a">
+  <link rel="stylesheet" href="css/base.css?v=20261130g">
+  <link rel="stylesheet" href="css/layout.css?v=20261130g">
 </head>
 <body>
 
 <header class="topbar" id="topbar"></header>
 
-<main class="container">
+<main class="container container-narrow">
   <div class="page-head">
     <div>
       <h3 class="page-title">文件分享</h3>
@@ -28,30 +28,18 @@
       <span>文件列表</span>
       <button class="btn btn-ghost btn-sm" id="btnRefresh" type="button">刷新</button>
     </div>
-    <div class="card-body" style="padding:0">
-      <table class="table">
-        <thead>
-          <tr>
-            <th style="width:44px">#</th>
-            <th>文件名</th>
-            <th>描述</th>
-            <th style="width:90px">大小</th>
-            <th style="width:150px">上传时间</th>
-            <th style="width:130px">操作</th>
-          </tr>
-        </thead>
-        <tbody id="fileTableBody"></tbody>
-      </table>
+    <div class="card-body">
+      <div class="timeline" id="fileList"></div>
       <div class="load-more" id="loadMoreWrap"></div>
     </div>
   </section>
 </main>
 
-<script src="js/config.js?v=20261129a"></script>
-<script src="js/ui.js?v=20261129a"></script>
-<script src="js/request.js?v=20261129a"></script>
-<script src="js/mock.js?v=20261129a"></script>
-<script src="js/auth.js?v=20261129a"></script>
-<script src="js/pages/file.js?v=20261129a"></script>
+<script src="js/config.js?v=20261130g"></script>
+<script src="js/ui.js?v=20261130g"></script>
+<script src="js/request.js?v=20261130g"></script>
+<script src="js/mock.js?v=20261130g"></script>
+<script src="js/auth.js?v=20261130g"></script>
+<script src="js/pages/file.js?v=20261130g"></script>
 </body>
 </html>
