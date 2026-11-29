@@ -4,7 +4,6 @@
  *   GET  /message                 显示留言（游标分页）
  *   POST /message                 发布留言
  *   POST /message/{messageId}     删除留言（软删除）
- *   GET  /message/{userId}        查询某用户的留言（游标分页）
  */
 (function () {
   if (!Auth.requireLogin()) return;
@@ -20,13 +19,8 @@
     cursorId: null,
     cursorTime: null,
     hasMore: true,
-    loading: false,
-    userId: null
+    loading: false
   };
-
-  function pagePath() {
-    return state.userId ? CONFIG.API.message + '/' + state.userId : CONFIG.API.message;
-  }
 
   /* ---------------- 渲染 ---------------- */
   function renderList() {
@@ -80,7 +74,7 @@
     try {
       // 注意：后端 MessageController 用 @RequestBody 接收分页参数，所以这里用 data（GET 带 body）。
       // 若后端后续改成 Query 参数，把 { query: payload } 换成 { query: payload } 即可。
-      const data = await Http.get(pagePath(), { query: payload });
+      const data = await Http.get(CONFIG.API.message, { query: payload });
       const page = Http.normalizePage(data);
 
       state.items = reset ? page.list : state.items.concat(page.list);
@@ -107,7 +101,7 @@
     const btn = $('btnSend');
     const restore = UI.btnLoading(btn, '发布中');
     try {
-      // 后端只接收 message：userId 由网关透传的 X-User-Id 解析，status/createTime 由服务端填充
+      // 后端只接收 message：status/createTime 由服务端填充
       await Http.post(CONFIG.API.message, { message: message });
       UI.toast('发布成功', 'success');
       input.value = '';
@@ -139,20 +133,7 @@
     } catch (e) { /* 已 toast */ }
   });
 
-  /* ---------------- 筛选 / 刷新 ---------------- */
-  $('btnFilter').addEventListener('click', function () {
-    const raw = $('filterUserId').value.trim();
-    if (raw && !/^\d+$/.test(raw)) return UI.toast('用户ID 必须是数字', 'warning');
-    state.userId = raw || null;
-    $('listTitle').textContent = state.userId ? ('用户 ' + state.userId + ' 的留言') : '全部留言';
-    state.items = [];
-    loadPage(true);
-  });
-
-  $('filterUserId').addEventListener('keydown', function (event) {
-    if (event.key === 'Enter') $('btnFilter').click();
-  });
-
+  /* ---------------- 刷新 ---------------- */
   $('btnRefresh').addEventListener('click', function () {
     state.items = [];
     loadPage(true);

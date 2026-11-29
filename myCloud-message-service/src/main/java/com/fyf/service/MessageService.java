@@ -10,6 +10,4 @@ public interface MessageService {
     void sendMessage(MessageDTO messageDTO);
 
     void deleteMessage(Long messageId);
-
-    CursorPageResult<MessageDTO> getMessagesById(Long userId,CursorPage cursorPage);
 }

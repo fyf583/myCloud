@@ -8,7 +8,6 @@
                 (create_time &lt; #{cursorTime} or (create_time = #{cursorTime} and id &lt; #{cursorId}))
             </if>
             <if test="status!=null">and status=#{status}</if>
-            <if test="userId!=null">and user_id=#{userId}</if>
         </where>
         order by create_time desc,id desc
         limit #{pageSize}
@@ -16,7 +15,6 @@
     <insert id="insertMessage">
         insert into message
         <trim prefix="(" suffix=")" suffixOverrides=",">
-            <if test="userId!=null">user_id,</if>
             <if test="message!=null">message,</if>
             <if test="status!=null">status,</if>
             <if test="createTime!=null">create_time,</if>
@@ -24,7 +22,6 @@
         </trim>
         values
         <trim prefix="(" suffix=")" suffixOverrides=",">
-            <if test="userId!=null">#{userId},</if>
             <if test="message!=null">#{message},</if>
             <if test="status!=null">#{status},</if>
             <if test="createTime!=null">#{createTime},</if>

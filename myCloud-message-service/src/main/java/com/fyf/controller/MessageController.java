@@ -33,10 +33,4 @@ public class MessageController {
         messageService.deleteMessage(messageId);
         return Result.success();
     }
-
-    @GetMapping("/{userId}")
-    public Result<CursorPageResult<MessageDTO>> getMessagesById(@PathVariable("userId") Long userId, CursorPage cursorPage) {
-        CursorPageResult<MessageDTO> result = messageService.getMessagesById(userId,cursorPage);
-        return Result.success(result);
-    }
 }

@@ -7,11 +7,9 @@ import com.fyf.dto.CursorPage;
 import com.fyf.entity.Album;
 import com.fyf.enums.AlbumStatusEnum;
 import com.fyf.exception.AlbumException;
-import com.fyf.exception.LoginException;
 import com.fyf.mapper.AlbumMapper;
 import com.fyf.result.CursorPageResult;
 import com.fyf.service.AlbumService;
-import com.fyf.util.UserContext;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -60,12 +58,11 @@ public class AlbumServiceImpl implements AlbumService {
      */
     @Override
     public CursorPageResult<AlbumDTO> albumList(CursorPage cursorPage) {
-        Long userId = currentUserId();
         CursorPage page = cursorPage == null ? new CursorPage() : cursorPage;
         int pageSize = resolvePageSize(page);
 
         List<AlbumDTO> list = albumMapper.getAlbums(pageSize + 1, page.getCursorId(), page.getCursorTime(),
-                userId, AlbumStatusEnum.NORMAL.getCode());
+                AlbumStatusEnum.NORMAL.getCode());
 
         boolean hasMore = list.size() > pageSize;
         if (hasMore) {
@@ -84,12 +81,11 @@ public class AlbumServiceImpl implements AlbumService {
     }
 
     /**
-     * 查看照片（只能看自己的）
+     * 查看照片
      */
     @Override
     public AlbumDTO getPhoto(Long photoId) {
-        Long userId = currentUserId();
-        AlbumDTO photo = albumMapper.getAlbumById(photoId, userId, AlbumStatusEnum.NORMAL.getCode());
+        AlbumDTO photo = albumMapper.getAlbumById(photoId, AlbumStatusEnum.NORMAL.getCode());
         if (photo == null) {
             throw new AlbumException("照片不存在");
         }
@@ -101,7 +97,6 @@ public class AlbumServiceImpl implements AlbumService {
      */
     @Override
     public AlbumUploadDTO uploadPhoto(MultipartFile file, String photoName, String description) {
-        Long userId = currentUserId();
         if (file == null || file.isEmpty()) {
             throw new AlbumException("请选择要上传的照片");
         }
@@ -125,7 +120,6 @@ public class AlbumServiceImpl implements AlbumService {
         }
 
         Album album = new Album();
-        album.setUserId(userId);
         album.setPhotoName(resolvePhotoName(photoName, file.getOriginalFilename()));
         album.setDescription(resolveDescription(description));
         album.setUrl(buildUrl(storedName));
@@ -141,7 +135,7 @@ public class AlbumServiceImpl implements AlbumService {
             throw e;
         }
 
-        log.info("用户 {} 上传照片 {}（{} 字节）", userId, storedName, file.getSize());
+        log.info("上传照片 {}（{} 字节）", storedName, file.getSize());
         return new AlbumUploadDTO(album.getUrl());
     }
 
@@ -150,8 +144,7 @@ public class AlbumServiceImpl implements AlbumService {
      */
     @Override
     public void deletePhoto(Long photoId) {
-        Long userId = currentUserId();
-        AlbumDTO photo = albumMapper.getAlbumById(photoId, userId, AlbumStatusEnum.NORMAL.getCode());
+        AlbumDTO photo = albumMapper.getAlbumById(photoId, AlbumStatusEnum.NORMAL.getCode());
         if (photo == null) {
             throw new AlbumException("照片不存在");
         }
@@ -159,20 +152,11 @@ public class AlbumServiceImpl implements AlbumService {
         Album album = new Album();
         album.setId(photoId);
         album.setStatus(AlbumStatusEnum.DELETE.getCode());
-        if (albumMapper.updateAlbum(album, userId) != 1) {
+        if (albumMapper.updateAlbum(album) != 1) {
             throw new AlbumException("删除照片失败");
         }
 
         deleteStoredFile(photo.getUrl());
-    }
-
-    /** 取当前登录用户（由网关 X-User-Id 透传），未登录抛异常 */
-    private Long currentUserId() {
-        Long userId = UserContext.getCurrentUserId();
-        if (userId == null) {
-            throw new LoginException("请先登录");
-        }
-        return userId;
     }
 
     /** pageSize 兜底：空/非正数/超上限都按 20 处理 */

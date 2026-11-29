@@ -17,8 +17,6 @@ import java.time.LocalDateTime;
 public class Album {
     private Long id;
 
-    private Long userId;
-
     /** 照片名称 */
     private String photoName;
 

@@ -6,12 +6,10 @@ import com.fyf.dto.NoteGroupDTO;
 import com.fyf.entity.Note;
 import com.fyf.entity.NoteGroup;
 import com.fyf.enums.NoteStatusEnum;
-import com.fyf.exception.LoginException;
 import com.fyf.exception.NoteException;
 import com.fyf.mapper.NoteMapper;
 import com.fyf.result.CursorPageResult;
 import com.fyf.service.NoteService;
-import com.fyf.util.UserContext;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
@@ -32,12 +30,11 @@ public class NoteServiceImpl implements NoteService {
      */
     @Override
     public CursorPageResult<NoteDTO> noteList(CursorPage cursorPage, Long typeId) {
-        Long userId = currentUserId();
         CursorPage page = cursorPage == null ? new CursorPage() : cursorPage;
         int pageSize = resolvePageSize(page);
 
         List<NoteDTO> list = noteMapper.getNotes(pageSize + 1, page.getCursorId(), page.getCursorTime(),
-                userId, typeId, NoteStatusEnum.NORMAL.getCode());
+                typeId, NoteStatusEnum.NORMAL.getCode());
 
         boolean hasMore = list.size() > pageSize;
         if (hasMore) {
@@ -60,7 +57,6 @@ public class NoteServiceImpl implements NoteService {
      */
     @Override
     public NoteDTO getNote(Long noteId) {
-        currentUserId();
         NoteDTO note = noteMapper.getNoteById(noteId, NoteStatusEnum.NORMAL.getCode());
         if (note == null) {
             throw new NoteException("笔记不存在");
@@ -69,17 +65,15 @@ public class NoteServiceImpl implements NoteService {
     }
 
     /**
-     * 新建笔记：userId 来自网关注入的登录态，status/createTime 由服务端填充
+     * 新建笔记：status/createTime 由服务端填充
      */
     @Override
     public void createNote(NoteDTO noteDTO) {
-        Long userId = currentUserId();
         if (noteDTO == null || noteDTO.getNote() == null || noteDTO.getNote().isBlank()) {
             throw new NoteException("笔记内容不能为空");
         }
 
         Note note = new Note();
-        note.setUserId(userId);
         note.setNote(noteDTO.getNote().trim());
         note.setTypeId(noteDTO.getTypeId());
         note.setStatus(NoteStatusEnum.NORMAL.getCode());
@@ -94,7 +88,6 @@ public class NoteServiceImpl implements NoteService {
      */
     @Override
     public void updateNote(Long noteId, NoteDTO noteDTO) {
-        currentUserId();
         if (noteDTO == null || noteDTO.getNote() == null || noteDTO.getNote().isBlank()) {
             throw new NoteException("笔记内容不能为空");
         }
@@ -116,7 +109,6 @@ public class NoteServiceImpl implements NoteService {
      */
     @Override
     public void moveToGroup(Long noteId, Long typeId) {
-        currentUserId();
         if (noteMapper.getNoteById(noteId, NoteStatusEnum.NORMAL.getCode()) == null) {
             throw new NoteException("笔记不存在");
         }
@@ -130,7 +122,6 @@ public class NoteServiceImpl implements NoteService {
      */
     @Override
     public void deleteNote(Long noteId) {
-        currentUserId();
         Note note = new Note();
         note.setId(noteId);
         note.setStatus(NoteStatusEnum.DELETE.getCode());
@@ -145,13 +136,11 @@ public class NoteServiceImpl implements NoteService {
      */
     @Override
     public void createGroup(NoteGroupDTO groupDTO) {
-        Long userId = currentUserId();
         if (groupDTO == null || groupDTO.getGroupName() == null || groupDTO.getGroupName().isBlank()) {
             throw new NoteException("分组名称不能为空");
         }
 
         NoteGroup group = new NoteGroup();
-        group.setUserId(userId);
         group.setGroupName(groupDTO.getGroupName().trim());
         group.setStatus(NoteStatusEnum.NORMAL.getCode());
 
@@ -165,12 +154,11 @@ public class NoteServiceImpl implements NoteService {
      */
     @Override
     public CursorPageResult<NoteGroupDTO> groupList(CursorPage cursorPage) {
-        Long userId = currentUserId();
         CursorPage page = cursorPage == null ? new CursorPage() : cursorPage;
         int pageSize = resolvePageSize(page);
 
         List<NoteGroupDTO> list = noteMapper.getGroups(pageSize + 1, page.getCursorId(), page.getCursorTime(),
-                userId, NoteStatusEnum.NORMAL.getCode());
+                NoteStatusEnum.NORMAL.getCode());
 
         boolean hasMore = list.size() > pageSize;
         if (hasMore) {
@@ -186,15 +174,6 @@ public class NoteServiceImpl implements NoteService {
             result.setNextCursorTime(last.getCreateTime());
         }
         return result;
-    }
-
-    /** 取当前登录用户（由网关 X-User-Id 透传），未登录抛异常 */
-    private Long currentUserId() {
-        Long userId = UserContext.getCurrentUserId();
-        if (userId == null) {
-            throw new LoginException("请先登录");
-        }
-        return userId;
     }
 
     /** pageSize 兜底：空/非正数/超上限都按 20 处理 */

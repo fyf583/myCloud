@@ -15,13 +15,11 @@ public interface TodoMapper {
     List<TodoDTO> getTodos(@Param("pageSize") Integer pageSize,
                            @Param("cursorId") Long cursorId,
                            @Param("cursorTime") LocalDateTime cursorTime,
-                           @Param("userId") Long userId,
                            @Param("status") Integer status,
                            @Param("deleteStatus") Integer deleteStatus);
 
-    /** 查询单条日程（带 userId，防止越权） */
+    /** 查询单条日程 */
     TodoDTO getTodoById(@Param("id") Long id,
-                        @Param("userId") Long userId,
                         @Param("deleteStatus") Integer deleteStatus);
 
     /** 新建日程 */
@@ -29,11 +27,9 @@ public interface TodoMapper {
 
     /** 修改内容与截止时间（deadline 允许被清空，所以这里不做 null 判断） */
     Integer updateTodoContent(@Param("todo") Todo todo,
-                              @Param("userId") Long userId,
                               @Param("deleteStatus") Integer deleteStatus);
 
     /** 修改状态（完成 / 删除） */
     Integer updateTodoStatus(@Param("todo") Todo todo,
-                             @Param("userId") Long userId,
                              @Param("deleteStatus") Integer deleteStatus);
 }

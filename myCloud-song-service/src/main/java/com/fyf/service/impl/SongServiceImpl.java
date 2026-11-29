@@ -5,11 +5,9 @@ import com.fyf.dto.SongGroupDTO;
 import com.fyf.dto.SongSaveDTO;
 import com.fyf.entity.Song;
 import com.fyf.enums.SongStatusEnum;
-import com.fyf.exception.LoginException;
 import com.fyf.exception.SongException;
 import com.fyf.mapper.SongMapper;
 import com.fyf.service.SongService;
-import com.fyf.util.UserContext;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -46,8 +44,7 @@ public class SongServiceImpl implements SongService {
 
     @Override
     public List<SongGroupDTO> songGroups() {
-        Long userId = currentUserId();
-        List<SongDTO> songs = songMapper.getSongs(userId, SongStatusEnum.NORMAL.getCode());
+        List<SongDTO> songs = songMapper.getSongs(SongStatusEnum.NORMAL.getCode());
 
         // getSongs 已按 create_time desc 排序，LinkedHashMap 可以保持「年月倒序」的天然顺序
         Map<String, SongGroupDTO> groups = new LinkedHashMap<>();
@@ -75,12 +72,11 @@ public class SongServiceImpl implements SongService {
 
     @Override
     public void addSong(SongSaveDTO songSaveDTO) {
-        Long userId = currentUserId();
         if (songSaveDTO == null) {
             throw new SongException("歌曲信息不能为空");
         }
         // 序号由服务端统计：取当前最大序号 +1
-        Song song = buildSong(userId, songSaveDTO, nextSortNo(userId));
+        Song song = buildSong(songSaveDTO, nextSortNo());
         if (songMapper.insertSong(song) != 1) {
             throw new SongException("添加歌曲失败");
         }
@@ -89,7 +85,6 @@ public class SongServiceImpl implements SongService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public int batchImport(List<SongSaveDTO> songs) {
-        Long userId = currentUserId();
         if (songs == null || songs.isEmpty()) {
             throw new SongException("没有可导入的歌曲");
         }
@@ -101,13 +96,13 @@ public class SongServiceImpl implements SongService {
         LocalDateTime importTime = LocalDateTime.now();
         List<Song> rows = new ArrayList<>();
         // 序号统一由服务端统计：从「当前最大序号 +1」开始，按导入顺序连续递增
-        int nextNo = nextSortNo(userId);
+        int nextNo = nextSortNo();
         for (SongSaveDTO dto : songs) {
             // 识别结果里可能有空行，跳过而不是整批失败
             if (dto == null || dto.getSongName() == null || dto.getSongName().isBlank()) {
                 continue;
             }
-            Song song = buildSong(userId, dto, nextNo++);
+            Song song = buildSong(dto, nextNo++);
             // 批量插入不经过 AutoFill 切面（参数是 List），导入时间在这里统一赋值
             song.setCreateTime(importTime);
             rows.add(song);
@@ -117,27 +112,25 @@ public class SongServiceImpl implements SongService {
         }
 
         songMapper.insertBatch(rows);
-        log.info("用户 {} 批量导入 {} 首歌曲", userId, rows.size());
+        log.info("批量导入 {} 首歌曲", rows.size());
         return rows.size();
     }
 
     @Override
     public void deleteSong(Long songId) {
-        Long userId = currentUserId();
         Song song = new Song();
         song.setId(songId);
         song.setStatus(SongStatusEnum.DELETE.getCode());
 
-        if (songMapper.updateSong(song, userId) != 1) {
+        if (songMapper.updateSong(song) != 1) {
             throw new SongException("歌曲不存在或已删除");
         }
     }
 
     /* ---------------- 内部方法 ---------------- */
 
-    private Song buildSong(Long userId, SongSaveDTO dto, int sortNo) {
+    private Song buildSong(SongSaveDTO dto, int sortNo) {
         Song song = new Song();
-        song.setUserId(userId);
         song.setSortNo(sortNo);
         song.setSongName(validateSongName(dto.getSongName()));
         song.setSinger(resolveSinger(dto.getSinger()));
@@ -146,9 +139,9 @@ public class SongServiceImpl implements SongService {
     }
 
     /** 手动添加 / 批量导入时，新歌接在已有序号后面 */
-    private int nextSortNo(Long userId) {
+    private int nextSortNo() {
         int max = 0;
-        for (SongDTO song : songMapper.getSongs(userId, SongStatusEnum.NORMAL.getCode())) {
+        for (SongDTO song : songMapper.getSongs(SongStatusEnum.NORMAL.getCode())) {
             if (song.getSortNo() != null && song.getSortNo() > max) {
                 max = song.getSortNo();
             }
@@ -180,12 +173,4 @@ public class SongServiceImpl implements SongService {
         return trimmed;
     }
 
-    /** 取当前登录用户（由网关 X-User-Id 透传），未登录抛异常 */
-    private Long currentUserId() {
-        Long userId = UserContext.getCurrentUserId();
-        if (userId == null) {
-            throw new LoginException("请先登录");
-        }
-        return userId;
-    }
 }

@@ -15,7 +15,6 @@ public interface DiaryMapper {
     List<DiaryDTO> getDiaries(@Param("pageSize") Integer pageSize,
                               @Param("cursorId") Long cursorId,
                               @Param("cursorTime") LocalDateTime cursorTime,
-                              @Param("userId") Long userId,
                               @Param("status") Integer status);
 
     /** 查询单条日记 */

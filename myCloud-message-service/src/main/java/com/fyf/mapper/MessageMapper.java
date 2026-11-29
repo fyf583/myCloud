@@ -13,7 +13,6 @@ public interface MessageMapper {
     List<MessageDTO> getMessages(@Param("pageSize") Integer pageSize,
                                  @Param("cursorId") Long cursorId,
                                  @Param("cursorTime") LocalDateTime cursorTime,
-                                 @Param("userId") Long userId,
                                  @Param("status") Integer status);
 
     Integer insertMessage(Message message);

@@ -18,8 +18,6 @@ import java.time.LocalDateTime;
 public class Song {
     private Long id;
 
-    private Long userId;
-
     /** 序号（由程序统计，每个用户从 1 递增） */
     private Integer sortNo;
 

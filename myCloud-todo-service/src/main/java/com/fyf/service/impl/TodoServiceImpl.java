@@ -4,12 +4,10 @@ import com.fyf.dto.CursorPage;
 import com.fyf.dto.TodoDTO;
 import com.fyf.entity.Todo;
 import com.fyf.enums.TodoStatusEnum;
-import com.fyf.exception.LoginException;
 import com.fyf.exception.TodoException;
 import com.fyf.mapper.TodoMapper;
 import com.fyf.result.CursorPageResult;
 import com.fyf.service.TodoService;
-import com.fyf.util.UserContext;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
@@ -32,14 +30,13 @@ public class TodoServiceImpl implements TodoService {
      */
     @Override
     public CursorPageResult<TodoDTO> todoList(CursorPage cursorPage, Integer status) {
-        Long userId = currentUserId();
         CursorPage page = cursorPage == null ? new CursorPage() : cursorPage;
         int pageSize = resolvePageSize(page);
         // 只有 0/1 是合法的“可见状态”，其它值（含 2 已删除）按“全部”处理
         Integer statusFilter = TodoStatusEnum.isVisible(status) ? status : null;
 
         List<TodoDTO> list = todoMapper.getTodos(pageSize + 1, page.getCursorId(), page.getCursorTime(),
-                userId, statusFilter, TodoStatusEnum.DELETE.getCode());
+                statusFilter, TodoStatusEnum.DELETE.getCode());
 
         boolean hasMore = list.size() > pageSize;
         if (hasMore) {
@@ -58,15 +55,13 @@ public class TodoServiceImpl implements TodoService {
     }
 
     /**
-     * 新建日程：userId 来自网关注入的登录态，status/createTime 由服务端填充
+     * 新建日程：status/createTime 由服务端填充
      */
     @Override
     public void createTodo(TodoDTO todoDTO) {
-        Long userId = currentUserId();
         String content = validateContent(todoDTO == null ? null : todoDTO.getContent());
 
         Todo todo = new Todo();
-        todo.setUserId(userId);
         todo.setContent(content);
         todo.setDeadline(todoDTO.getDeadline());
         todo.setStatus(TodoStatusEnum.UNDONE.getCode());
@@ -81,9 +76,8 @@ public class TodoServiceImpl implements TodoService {
      */
     @Override
     public void updateTodo(Long todoId, TodoDTO todoDTO) {
-        Long userId = currentUserId();
         String content = validateContent(todoDTO == null ? null : todoDTO.getContent());
-        getExisting(todoId, userId);
+        getExisting(todoId);
 
         Todo todo = new Todo();
         todo.setId(todoId);
@@ -91,7 +85,7 @@ public class TodoServiceImpl implements TodoService {
         // 允许把截止时间清空，所以这里直接使用前端值（可能为 null）
         todo.setDeadline(todoDTO.getDeadline());
 
-        if (todoMapper.updateTodoContent(todo, userId, TodoStatusEnum.DELETE.getCode()) != 1) {
+        if (todoMapper.updateTodoContent(todo, TodoStatusEnum.DELETE.getCode()) != 1) {
             throw new TodoException("修改日程失败");
         }
     }
@@ -101,12 +95,11 @@ public class TodoServiceImpl implements TodoService {
      */
     @Override
     public void markDone(Long todoId) {
-        Long userId = currentUserId();
         Todo todo = new Todo();
         todo.setId(todoId);
         todo.setStatus(TodoStatusEnum.DONE.getCode());
 
-        if (todoMapper.updateTodoStatus(todo, userId, TodoStatusEnum.DELETE.getCode()) != 1) {
+        if (todoMapper.updateTodoStatus(todo, TodoStatusEnum.DELETE.getCode()) != 1) {
             throw new TodoException("日程不存在或已删除");
         }
     }
@@ -116,19 +109,18 @@ public class TodoServiceImpl implements TodoService {
      */
     @Override
     public void deleteTodo(Long todoId) {
-        Long userId = currentUserId();
         Todo todo = new Todo();
         todo.setId(todoId);
         todo.setStatus(TodoStatusEnum.DELETE.getCode());
 
-        if (todoMapper.updateTodoStatus(todo, userId, TodoStatusEnum.DELETE.getCode()) != 1) {
+        if (todoMapper.updateTodoStatus(todo, TodoStatusEnum.DELETE.getCode()) != 1) {
             throw new TodoException("日程不存在或已删除");
         }
     }
 
     /** 校验并在日程不存在/已删除时抛异常 */
-    private TodoDTO getExisting(Long todoId, Long userId) {
-        TodoDTO todo = todoMapper.getTodoById(todoId, userId, TodoStatusEnum.DELETE.getCode());
+    private TodoDTO getExisting(Long todoId) {
+        TodoDTO todo = todoMapper.getTodoById(todoId, TodoStatusEnum.DELETE.getCode());
         if (todo == null) {
             throw new TodoException("日程不存在或已删除");
         }
@@ -145,15 +137,6 @@ public class TodoServiceImpl implements TodoService {
             throw new TodoException("待做内容不能超过 " + MAX_CONTENT_LENGTH + " 个字符");
         }
         return trimmed;
-    }
-
-    /** 取当前登录用户（由网关 X-User-Id 透传），未登录抛异常 */
-    private Long currentUserId() {
-        Long userId = UserContext.getCurrentUserId();
-        if (userId == null) {
-            throw new LoginException("请先登录");
-        }
-        return userId;
     }
 
     /** pageSize 兜底：空/非正数/超上限都按 20 处理 */

@@ -4,12 +4,10 @@ import com.fyf.dto.CursorPage;
 import com.fyf.dto.MessageDTO;
 import com.fyf.entity.Message;
 import com.fyf.enums.MessageStatusEnum;
-import com.fyf.exception.LoginException;
 import com.fyf.exception.MessageException;
 import com.fyf.mapper.MessageMapper;
 import com.fyf.result.CursorPageResult;
 import com.fyf.service.MessageService;
-import com.fyf.util.UserContext;
 import jakarta.annotation.Resource;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
@@ -17,6 +15,9 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/**
+ * 留言板：只有 内容 / 状态 / 时间，不再记录 user_id（留言板是公共的，用户端只能发留言）
+ */
 @Service
 public class MessageServiceImpl implements MessageService {
     @Resource
@@ -36,7 +37,8 @@ public class MessageServiceImpl implements MessageService {
         LocalDateTime cursorTime = cursorPage.getCursorTime();
 
         boolean hasMore = false;
-        List<MessageDTO> list = messageMapper.getMessages(pageSize+1,cursorId,cursorTime,null, MessageStatusEnum.NORMAL.getCode());
+        List<MessageDTO> list = messageMapper.getMessages(pageSize + 1, cursorId, cursorTime,
+                MessageStatusEnum.NORMAL.getCode());
         if(list.size()>pageSize){
             hasMore = true;
             list.remove(list.size()-1);
@@ -53,19 +55,13 @@ public class MessageServiceImpl implements MessageService {
     }
 
     /**
-     * 发布留言
+     * 发布留言：只接收 message，status/createTime 由服务端填充
      * @param messageDTO message具体信息
      */
     public void sendMessage(MessageDTO messageDTO) {
-        Long userId = UserContext.getCurrentUserId();
-        if(userId == null){
-            throw new LoginException("请先登录");
-        }
-
         Message message = new Message();
         BeanUtils.copyProperties(messageDTO, message);
         message.setStatus(MessageStatusEnum.NORMAL.getCode());
-        message.setUserId(userId);
 
         Integer affectedRows = messageMapper.insertMessage(message);
         if(affectedRows != 1){
@@ -86,37 +82,4 @@ public class MessageServiceImpl implements MessageService {
             throw new MessageException("删除失败");
         }
     }
-
-    /**
-     * 查询某个用户的所有留言
-     * @param userId 目标用户id
-     * @param cursorPage 分页条件
-     * @return 滑动分页结果
-     */
-    public CursorPageResult<MessageDTO> getMessagesById(Long userId,CursorPage cursorPage) {
-        Integer pageSize = cursorPage.getPageSize();
-        if(pageSize == null || pageSize <=0 || pageSize > 20 ){
-            pageSize = 20;
-        }
-        Long cursorId = cursorPage.getCursorId();
-        LocalDateTime cursorTime = cursorPage.getCursorTime();
-
-        boolean hasMore = false;
-        List<MessageDTO> list = messageMapper.getMessages(pageSize+1,cursorId,cursorTime,userId, MessageStatusEnum.NORMAL.getCode());
-        if(list.size()>pageSize){
-            hasMore = true;
-            list.remove(list.size()-1);
-        }
-
-        CursorPageResult<MessageDTO> cursorPageResult = new CursorPageResult<>();
-        cursorPageResult.setHasMore(hasMore);
-        cursorPageResult.setList(list);
-        if(!list.isEmpty()){
-            cursorPageResult.setNextCursorId(list.get(list.size()-1).getId());
-            cursorPageResult.setNextCursorTime(list.get(list.size()-1).getCreateTime());
-        }
-        return cursorPageResult;
-    }
-
-
 }

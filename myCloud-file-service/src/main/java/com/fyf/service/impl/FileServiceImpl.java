@@ -7,11 +7,9 @@ import com.fyf.dto.FileUploadDTO;
 import com.fyf.entity.FileInfo;
 import com.fyf.enums.FileStatusEnum;
 import com.fyf.exception.FileException;
-import com.fyf.exception.LoginException;
 import com.fyf.mapper.FileInfoMapper;
 import com.fyf.result.CursorPageResult;
 import com.fyf.service.FileService;
-import com.fyf.util.UserContext;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -60,12 +58,11 @@ public class FileServiceImpl implements FileService {
      */
     @Override
     public CursorPageResult<FileDTO> fileList(CursorPage cursorPage) {
-        Long userId = currentUserId();
         CursorPage page = cursorPage == null ? new CursorPage() : cursorPage;
         int pageSize = resolvePageSize(page);
 
         List<FileDTO> list = fileInfoMapper.getFiles(pageSize + 1, page.getCursorId(), page.getCursorTime(),
-                userId, FileStatusEnum.NORMAL.getCode());
+                FileStatusEnum.NORMAL.getCode());
         list.forEach(file -> file.setUrl(buildDownloadUrl(file.getStoredName())));
 
         boolean hasMore = list.size() > pageSize;
@@ -89,7 +86,6 @@ public class FileServiceImpl implements FileService {
      */
     @Override
     public FileUploadDTO uploadFile(MultipartFile multipartFile, String fileName, String description) {
-        Long userId = currentUserId();
         if (multipartFile == null || multipartFile.isEmpty()) {
             throw new FileException("请选择要上传的文件");
         }
@@ -110,7 +106,6 @@ public class FileServiceImpl implements FileService {
         }
 
         FileInfo file = new FileInfo();
-        file.setUserId(userId);
         file.setFileName(resolveFileName(fileName, originalFilename));
         file.setDescription(resolveDescription(description));
         file.setSize(multipartFile.getSize());
@@ -126,17 +121,16 @@ public class FileServiceImpl implements FileService {
             throw e;
         }
 
-        log.info("用户 {} 上传文件 {}（{} 字节）", userId, storedName, multipartFile.getSize());
+        log.info("上传文件 {}（{} 字节）", storedName, multipartFile.getSize());
         return new FileUploadDTO(file.getId(), buildDownloadUrl(storedName));
     }
 
     /**
-     * 获取下载信息（需要登录，只能取自己的文件）
+     * 获取下载信息
      */
     @Override
     public FileDTO getDownloadInfo(Long fileId) {
-        Long userId = currentUserId();
-        FileDTO file = fileInfoMapper.getFileById(fileId, userId, FileStatusEnum.NORMAL.getCode());
+        FileDTO file = fileInfoMapper.getFileById(fileId, FileStatusEnum.NORMAL.getCode());
         if (file == null) {
             throw new FileException("文件不存在或已删除");
         }
@@ -185,8 +179,7 @@ public class FileServiceImpl implements FileService {
      */
     @Override
     public void deleteFile(Long fileId) {
-        Long userId = currentUserId();
-        FileDTO existing = fileInfoMapper.getFileById(fileId, userId, FileStatusEnum.NORMAL.getCode());
+        FileDTO existing = fileInfoMapper.getFileById(fileId, FileStatusEnum.NORMAL.getCode());
         if (existing == null) {
             throw new FileException("文件不存在或已删除");
         }
@@ -194,7 +187,7 @@ public class FileServiceImpl implements FileService {
         FileInfo file = new FileInfo();
         file.setId(fileId);
         file.setStatus(FileStatusEnum.DELETE.getCode());
-        if (fileInfoMapper.updateFile(file, userId) != 1) {
+        if (fileInfoMapper.updateFile(file) != 1) {
             throw new FileException("删除文件失败");
         }
 
@@ -203,15 +196,6 @@ public class FileServiceImpl implements FileService {
         } catch (FileException e) {
             log.warn("磁盘文件不存在，跳过删除：{}", existing.getStoredName());
         }
-    }
-
-    /** 取当前登录用户（由网关 X-User-Id 透传），未登录抛异常 */
-    private Long currentUserId() {
-        Long userId = UserContext.getCurrentUserId();
-        if (userId == null) {
-            throw new LoginException("请先登录");
-        }
-        return userId;
     }
 
     /** pageSize 兜底：空/非正数/超上限都按 20 处理 */

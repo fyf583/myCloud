@@ -17,8 +17,6 @@ import java.time.LocalDateTime;
 public class Todo {
     private Long id;
 
-    private Long userId;
-
     /** 待做内容 */
     private String content;
 

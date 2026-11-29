@@ -17,8 +17,6 @@ import java.time.LocalDateTime;
 public class Diary {
     private Long id;
 
-    private Long userId;
-
     /** 日记内容 */
     private String diary;
 

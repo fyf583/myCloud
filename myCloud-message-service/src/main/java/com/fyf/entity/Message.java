@@ -14,8 +14,6 @@ import java.time.LocalDateTime;
 public class Message {
     private Long id;
 
-    private Long userId;
-
     private String message;
 
     private Integer status;

@@ -19,8 +19,6 @@ import java.time.LocalDateTime;
 public class FileInfo {
     private Long id;
 
-    private Long userId;
-
     /** 展示用文件名（原始文件名或用户自定义） */
     private String fileName;
 

@@ -17,7 +17,6 @@ public interface NoteMapper {
     List<NoteDTO> getNotes(@Param("pageSize") Integer pageSize,
                            @Param("cursorId") Long cursorId,
                            @Param("cursorTime") LocalDateTime cursorTime,
-                           @Param("userId") Long userId,
                            @Param("typeId") Long typeId,
                            @Param("status") Integer status);
 
@@ -40,14 +39,12 @@ public interface NoteMapper {
     List<NoteGroupDTO> getGroups(@Param("pageSize") Integer pageSize,
                                  @Param("cursorId") Long cursorId,
                                  @Param("cursorTime") LocalDateTime cursorTime,
-                                 @Param("userId") Long userId,
                                  @Param("status") Integer status);
 
     /** 新建分组 */
     Integer insertGroup(NoteGroup group);
 
-    /** 统计某用户某分组下的笔记数 */
+    /** 统计某分组下的笔记数 */
     Integer countByTypeId(@Param("typeId") Long typeId,
-                          @Param("userId") Long userId,
                           @Param("status") Integer status);
 }

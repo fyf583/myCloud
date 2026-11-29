@@ -5,11 +5,9 @@ import com.fyf.dto.DiaryDTO;
 import com.fyf.entity.Diary;
 import com.fyf.enums.DiaryStatusEnum;
 import com.fyf.exception.DiaryException;
-import com.fyf.exception.LoginException;
 import com.fyf.mapper.DiaryMapper;
 import com.fyf.result.CursorPageResult;
 import com.fyf.service.DiaryService;
-import com.fyf.util.UserContext;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
@@ -29,12 +27,11 @@ public class DiaryServiceImpl implements DiaryService {
      */
     @Override
     public CursorPageResult<DiaryDTO> diaryList(CursorPage cursorPage) {
-        Long userId = currentUserId();
         CursorPage page = cursorPage == null ? new CursorPage() : cursorPage;
         int pageSize = resolvePageSize(page);
 
         List<DiaryDTO> list = diaryMapper.getDiaries(pageSize + 1, page.getCursorId(), page.getCursorTime(),
-                userId, DiaryStatusEnum.NORMAL.getCode());
+                DiaryStatusEnum.NORMAL.getCode());
 
         boolean hasMore = list.size() > pageSize;
         if (hasMore) {
@@ -57,7 +54,6 @@ public class DiaryServiceImpl implements DiaryService {
      */
     @Override
     public DiaryDTO getDiary(Long diaryId) {
-        currentUserId();
         DiaryDTO diary = diaryMapper.getDiaryById(diaryId, DiaryStatusEnum.NORMAL.getCode());
         if (diary == null) {
             throw new DiaryException("日记不存在");
@@ -66,17 +62,15 @@ public class DiaryServiceImpl implements DiaryService {
     }
 
     /**
-     * 写日记：userId 来自网关注入的登录态，status/createTime 由服务端填充
+     * 写日记：status/createTime 由服务端填充
      */
     @Override
     public void createDiary(DiaryDTO diaryDTO) {
-        Long userId = currentUserId();
         if (diaryDTO == null || diaryDTO.getDiary() == null || diaryDTO.getDiary().isBlank()) {
             throw new DiaryException("日记内容不能为空");
         }
 
         Diary diary = new Diary();
-        diary.setUserId(userId);
         diary.setDiary(diaryDTO.getDiary().trim());
         diary.setStatus(DiaryStatusEnum.NORMAL.getCode());
 
@@ -90,7 +84,6 @@ public class DiaryServiceImpl implements DiaryService {
      */
     @Override
     public void updateDiary(Long diaryId, DiaryDTO diaryDTO) {
-        currentUserId();
         if (diaryDTO == null || diaryDTO.getDiary() == null || diaryDTO.getDiary().isBlank()) {
             throw new DiaryException("日记内容不能为空");
         }
@@ -112,7 +105,6 @@ public class DiaryServiceImpl implements DiaryService {
      */
     @Override
     public void deleteDiary(Long diaryId) {
-        currentUserId();
         Diary diary = new Diary();
         diary.setId(diaryId);
         diary.setStatus(DiaryStatusEnum.DELETE.getCode());
@@ -120,15 +112,6 @@ public class DiaryServiceImpl implements DiaryService {
         if (diaryMapper.updateDiary(diary) != 1) {
             throw new DiaryException("删除日记失败");
         }
-    }
-
-    /** 取当前登录用户（由网关 X-User-Id 透传），未登录抛异常 */
-    private Long currentUserId() {
-        Long userId = UserContext.getCurrentUserId();
-        if (userId == null) {
-            throw new LoginException("请先登录");
-        }
-        return userId;
     }
 
     /** pageSize 兜底：空/非正数/超上限都按 20 处理 */

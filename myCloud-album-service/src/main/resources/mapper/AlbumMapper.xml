@@ -10,7 +10,6 @@
                 (create_time &lt; #{cursorTime} or (create_time = #{cursorTime} and id &lt; #{cursorId}))
             </if>
             <if test="status!=null">and status=#{status}</if>
-            <if test="userId!=null">and user_id=#{userId}</if>
         </where>
         order by create_time desc, id desc
         limit #{pageSize}
@@ -21,13 +20,11 @@
         from album
         where id=#{id}
         <if test="status!=null">and status=#{status}</if>
-        <if test="userId!=null">and user_id=#{userId}</if>
     </select>
 
     <insert id="insertAlbum">
         insert into album
         <trim prefix="(" suffix=")" suffixOverrides=",">
-            <if test="userId!=null">user_id,</if>
             <if test="photoName!=null">photo_name,</if>
             <if test="description!=null">description,</if>
             <if test="url!=null">url,</if>
@@ -37,7 +34,6 @@
         </trim>
         values
         <trim prefix="(" suffix=")" suffixOverrides=",">
-            <if test="userId!=null">#{userId},</if>
             <if test="photoName!=null">#{photoName},</if>
             <if test="description!=null">#{description},</if>
             <if test="url!=null">#{url},</if>
@@ -57,7 +53,6 @@
             <if test="album.updateTime!=null">update_time=#{album.updateTime}</if>
         </set>
         where id=#{album.id}
-        <if test="userId!=null">and user_id=#{userId}</if>
     </update>
 
 </mapper>

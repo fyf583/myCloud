@@ -15,12 +15,10 @@ public interface FileInfoMapper {
     List<FileDTO> getFiles(@Param("pageSize") Integer pageSize,
                            @Param("cursorId") Long cursorId,
                            @Param("cursorTime") LocalDateTime cursorTime,
-                           @Param("userId") Long userId,
                            @Param("status") Integer status);
 
-    /** 按 id 查询（带 userId，防止越权） */
+    /** 按 id 查询 */
     FileDTO getFileById(@Param("id") Long id,
-                        @Param("userId") Long userId,
                         @Param("status") Integer status);
 
     /** 按磁盘文件名查询（下载接口用，无登录态） */
@@ -30,6 +28,6 @@ public interface FileInfoMapper {
     /** 新增文件记录 */
     Integer insertFile(FileInfo file);
 
-    /** 修改 / 软删除（带 userId，防止越权） */
-    Integer updateFile(@Param("file") FileInfo file, @Param("userId") Long userId);
+    /** 修改 / 软删除 */
+    Integer updateFile(@Param("file") FileInfo file);
 }

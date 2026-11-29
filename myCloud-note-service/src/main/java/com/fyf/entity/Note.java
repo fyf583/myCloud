@@ -17,8 +17,6 @@ import java.time.LocalDateTime;
 public class Note {
     private Long id;
 
-    private Long userId;
-
     /** 笔记内容 */
     private String note;
 

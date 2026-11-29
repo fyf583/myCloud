@@ -17,8 +17,6 @@ import java.time.LocalDateTime;
 public class NoteGroup {
     private Long id;
 
-    private Long userId;
-
     /** 分组名称 */
     private String groupName;
 

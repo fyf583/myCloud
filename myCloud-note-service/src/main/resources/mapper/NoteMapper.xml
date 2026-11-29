@@ -14,7 +14,6 @@
         <where>
             <include refid="cursorCondition"/>
             <if test="status!=null">and status=#{status}</if>
-            <if test="userId!=null">and user_id=#{userId}</if>
             <if test="typeId!=null">and type_id=#{typeId}</if>
         </where>
         order by create_time desc, id desc
@@ -31,7 +30,6 @@
     <insert id="insertNote">
         insert into note
         <trim prefix="(" suffix=")" suffixOverrides=",">
-            <if test="userId!=null">user_id,</if>
             <if test="note!=null">note,</if>
             <if test="typeId!=null">type_id,</if>
             <if test="status!=null">status,</if>
@@ -40,7 +38,6 @@
         </trim>
         values
         <trim prefix="(" suffix=")" suffixOverrides=",">
-            <if test="userId!=null">#{userId},</if>
             <if test="note!=null">#{note},</if>
             <if test="typeId!=null">#{typeId},</if>
             <if test="status!=null">#{status},</if>
@@ -71,7 +68,6 @@
         <where>
             <include refid="cursorCondition"/>
             <if test="status!=null">and status=#{status}</if>
-            <if test="userId!=null">and user_id=#{userId}</if>
         </where>
         order by create_time desc, id desc
         limit #{pageSize}
@@ -80,7 +76,6 @@
     <insert id="insertGroup">
         insert into note_group
         <trim prefix="(" suffix=")" suffixOverrides=",">
-            <if test="userId!=null">user_id,</if>
             <if test="groupName!=null">group_name,</if>
             <if test="status!=null">status,</if>
             <if test="createTime!=null">create_time,</if>
@@ -88,7 +83,6 @@
         </trim>
         values
         <trim prefix="(" suffix=")" suffixOverrides=",">
-            <if test="userId!=null">#{userId},</if>
             <if test="groupName!=null">#{groupName},</if>
             <if test="status!=null">#{status},</if>
             <if test="createTime!=null">#{createTime},</if>
@@ -98,7 +92,7 @@
 
     <select id="countByTypeId" resultType="java.lang.Integer">
         select count(*) from note
-        where type_id=#{typeId} and user_id=#{userId} and status=#{status}
+        where type_id=#{typeId} and status=#{status}
     </select>
 
 </mapper>
