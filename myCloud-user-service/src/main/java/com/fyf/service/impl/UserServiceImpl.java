@@ -43,6 +43,9 @@ public class UserServiceImpl implements UserService {
     /** 单张头像上限 2MB，与 application.yml 中 multipart 限制保持一致 */
     private static final long MAX_AVATAR_SIZE = 2L * 1024 * 1024;
 
+    /** 个人介绍最大长度（与 user.bio 字段一致） */
+    private static final int MAX_BIO_LENGTH = 200;
+
     @Autowired
     private LoginMapper loginMapper;
 
@@ -60,8 +63,22 @@ public class UserServiceImpl implements UserService {
         dto.setId(user.getId());
         dto.setUsername(user.getUsername());
         dto.setEmail(user.getEmail());
+        dto.setBio(user.getBio());
         dto.setAvatar(getAvatar(userId));
         return dto;
+    }
+
+    @Override
+    public void updateBio(String bio) {
+        Long userId = currentUserId();
+        String value = bio == null ? "" : bio.trim();
+        if (value.length() > MAX_BIO_LENGTH) {
+            throw new UserException("个人介绍不能超过 " + MAX_BIO_LENGTH + " 字");
+        }
+        if (loginMapper.updateUserBio(userId, value.isEmpty() ? null : value) != 1) {
+            throw new UserException("保存失败，请稍后重试");
+        }
+        log.info("用户 {} 更新个人介绍，长度 {}", userId, value.length());
     }
 
     @Override

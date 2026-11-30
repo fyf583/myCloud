@@ -24,6 +24,9 @@ public class User {
 
     private String email;
 
+    /** 个人介绍：首页资料卡邮箱下方展示，可为空 */
+    private String bio;
+
     @AutoFill(value = OperateType.INSERT)
     private LocalDateTime createTime;
 

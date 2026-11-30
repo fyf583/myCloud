@@ -13,6 +13,9 @@ public class UserDTO {
 
     private String email;
 
+    /** 个人介绍（可为空，前端在首页资料卡展示） */
+    private String bio;
+
     /** 头像：data URL（存 Redis），没有头像时为 null，前端降级显示账号首字母 */
     private String avatar;
 }

@@ -16,4 +16,7 @@ public interface UserService {
 
     /** 删除头像 */
     void deleteAvatar();
+
+    /** 修改个人介绍（≤200 字，空值表示清空） */
+    void updateBio(String bio);
 }
