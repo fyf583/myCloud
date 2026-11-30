@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS `user` (
   `username` varchar(20) NOT NULL,
   `password` varchar(100) NOT NULL COMMENT 'BCrypt 密文，长度必须 >= 60',
   `email` varchar(100) NOT NULL COMMENT '邮箱（注册时填写，格式由服务端校验）',
+  `bio` varchar(200) DEFAULT NULL COMMENT '个人介绍（首页资料卡展示，可在修改个人信息里编辑）',
   `status` int NOT NULL DEFAULT '1',
   `create_time` datetime NOT NULL,
   `update_time` datetime DEFAULT NULL,
@@ -100,7 +101,6 @@ CREATE TABLE IF NOT EXISTS `album` (
 CREATE TABLE IF NOT EXISTS `todo` (
   `id` int NOT NULL AUTO_INCREMENT,
   `content` varchar(200) NOT NULL COMMENT '待做内容',
-  `deadline` datetime DEFAULT NULL COMMENT '截止时间，可为空',
   `status` int NOT NULL DEFAULT '0' COMMENT '0 未完成、1 已完成、2 已删除',
   `create_time` datetime NOT NULL,
   `update_time` datetime DEFAULT NULL,
@@ -127,12 +127,11 @@ CREATE TABLE IF NOT EXISTS `file` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ------------------------------------------------------------
--- 我的歌单：只记录歌曲信息（序号 / 歌名 / 歌手 / 导入时间），不存音频文件、不存封面
---   sort_no 由程序统计（从 1 递增），列表按 create_time 的年月分组、倒序
+-- 我的歌单：只记录歌曲信息（歌名 / 歌手 / 导入时间），不存音频文件、不存封面
+--   序号直接用自增主键 id（sort_no 已废弃删除），列表按 create_time 的年月分组、倒序
 -- ------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `song` (
   `id` int NOT NULL AUTO_INCREMENT,
-  `sort_no` int NOT NULL DEFAULT '0' COMMENT '序号（由程序自动统计，从 1 递增）',
   `song_name` varchar(100) NOT NULL COMMENT '歌曲名称',
   `singer` varchar(50) DEFAULT NULL COMMENT '歌手',
   `status` int NOT NULL DEFAULT '1' COMMENT '1 正常、2 已删除',
