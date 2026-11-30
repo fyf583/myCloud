@@ -14,6 +14,8 @@
   const listEl = $('messageList');
   const moreWrap = $('loadMoreWrap');
   const input = $('messageInput');
+  const composeCard = $('composeCard');
+  const btnWrite = $('btnWrite');
 
   const state = {
     items: [],
@@ -93,6 +95,29 @@
     }
   }
 
+  /* ---------------- 写留言（默认收起，点按钮才展开） ---------------- */
+  function openCompose() {
+    composeCard.classList.remove('hidden');
+    btnWrite.classList.add('hidden');
+    input.focus();
+    // 页面比较长时，展开后把输入区带进视野
+    if (composeCard.scrollIntoView) {
+      composeCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }
+
+  /** 收起只是隐藏，已输入的内容保留；发送成功时才清空 */
+  function closeCompose() {
+    composeCard.classList.add('hidden');
+    btnWrite.classList.remove('hidden');
+  }
+
+  btnWrite.addEventListener('click', openCompose);
+  $('btnCancelWrite').addEventListener('click', closeCompose);
+  input.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') closeCompose();
+  });
+
   /* ---------------- 发布 ---------------- */
   $('btnSend').addEventListener('click', async function () {
     const message = input.value.trim();
@@ -100,13 +125,14 @@
     if (message.length > 500) return UI.toast('留言最多 500 字', 'warning');
 
     const btn = $('btnSend');
-    const restore = UI.btnLoading(btn, '发布中');
+    const restore = UI.btnLoading(btn, '发送中');
     try {
       // 后端只接收 message：status/createTime 由服务端填充
       await Http.post(CONFIG.API.message, { message: message });
-      UI.toast('发布成功', 'success');
+      UI.toast('留言已发送', 'success');
       input.value = '';
       updateCount();
+      closeCompose();
       state.items = [];
       await loadPage(true);
     } catch (e) {

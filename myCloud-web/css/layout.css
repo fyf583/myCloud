@@ -53,6 +53,77 @@
 .topbar-nav a:hover { background: var(--primary-light); color: var(--primary-dark); }
 .topbar-nav a.active { background: var(--primary-light); color: var(--primary-dark); }
 
+/* ---------------- 顶栏公告（品牌右侧轮转 + 编辑） ---------------- */
+.topbar-notice-slot { display: flex; align-items: center; min-width: 0; }
+.topbar-notice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: min(34vw, 360px);
+  padding: 4px 6px 4px 12px;
+  border: 1px solid #fed7aa;
+  border-radius: 999px;
+  background: #fff7ed;
+  color: #b45309;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow: hidden;
+}
+.topbar-notice-icon { flex: 0 0 auto; font-size: 13px; }
+/* 文字区固定占满剩余宽度：轮播时胶囊不会忽长忽短 */
+.topbar-notice-viewport { flex: 1 1 auto; min-width: 0; overflow: hidden; }
+.topbar-notice-text {
+  display: inline-block;
+  white-space: nowrap;               /* 超宽部分先被 viewport 裁掉，靠动画滚出来 */
+  transition: opacity .18s ease;     /* 只做透明度：transform 留给滚动动画，避免两者打架 */
+  will-change: transform, opacity;
+}
+/* 文字比胶囊宽时：从右往左滚完整段（--notice-dist 由 auth.js 实测写入负数） */
+.topbar-notice.is-marquee .topbar-notice-text {
+  animation: noticeMarquee var(--notice-dur, 6s) linear var(--notice-delay, 0s) forwards;
+}
+@keyframes noticeMarquee {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(var(--notice-dist, 0px), 0, 0); }
+}
+/* 切回模块时停留在“刚滚完”的位置，不回弹到开头 */
+.topbar-notice.is-marquee-end .topbar-notice-text {
+  transform: translate3d(var(--notice-dist, 0px), 0, 0);
+}
+/* 鼠标悬浮：暂停滚动（计时也在 auth.js 里暂停） */
+.topbar-notice.is-paused .topbar-notice-text { animation-play-state: paused; }
+/* 切到下一条时先淡出，换完文字再淡入 */
+.topbar-notice-text.is-switching { opacity: 0; }
+.topbar-notice-edit {
+  flex: 0 0 auto;
+  margin-left: 2px;
+  padding: 1px 7px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #b45309;
+  font-size: 13px;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: background .16s ease, color .16s ease;
+}
+.topbar-notice-edit:hover { background: rgba(180, 83, 9, .12); color: #92400e; }
+/* 没有公告时的占位样式：保留 ✎，随时可以再添加 */
+.topbar-notice.is-empty {
+  border-color: var(--border);
+  background: #f8fafc;
+  color: var(--text-light);
+}
+.topbar-notice.is-empty .topbar-notice-edit { color: var(--text-sub); }
+.topbar-notice.is-empty .topbar-notice-edit:hover { background: #eef2f7; color: var(--text); }
+
+@media (max-width: 900px) {
+  .topbar-notice { width: min(32vw, 300px); }
+}
+@media (max-width: 640px) {
+  .topbar-notice { display: none; }
+}
+
 .user-chip {
   display: flex;
   align-items: center;
@@ -63,6 +134,56 @@
   border: 1px solid var(--border);
   font-weight: 500;
 }
+/* 顶栏账号菜单：悬浮 / 聚焦 / 点击都能展开，菜单里是「修改个人信息」「退出」 */
+.user-menu { position: relative; }
+.user-menu .user-chip {
+  font: inherit;
+  font-weight: 500;
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color .16s ease, background .16s ease;
+}
+.user-menu .user-chip:hover { border-color: #bfdbfe; background: var(--primary-light); }
+.user-name { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-caret { font-size: 10px; color: var(--text-light); }
+.user-menu-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  min-width: 150px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--white);
+  box-shadow: var(--shadow-lg);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition: opacity .16s ease, transform .16s ease, visibility .16s;
+  z-index: 120;
+}
+.user-menu:hover .user-menu-panel,
+.user-menu:focus-within .user-menu-panel,
+.user-menu.is-open .user-menu-panel {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+.user-menu-item {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.user-menu-item:hover { background: var(--primary-light); color: var(--primary-dark); }
+.user-menu-item.danger { color: var(--danger); }
+.user-menu-item.danger:hover { background: #fef2f2; color: #dc2626; }
 .user-chip .avatar {
   width: 26px;
   height: 26px;
@@ -401,64 +522,61 @@
   overflow: hidden;
 }
 
-/* ---------------- 左侧悬浮功能导航（首页） ---------------- */
-/* 平时缩在屏幕左边只露 emoji 小图标、并且降低透明度；
-   鼠标悬浮（或键盘 Tab 聚焦）时才滑出来并显示完整名称 + 说明。 */
+/* ---------------- 左侧悬浮功能导航 ---------------- */
+/* 每个入口都是独立的小胶囊：收起时是一枚圆形 emoji 徽章（缩在屏幕左边、半透明）。
+   悬浮任意一枚时，整列一起展开成「图标 + 名称 + 说明」（由 auth.js 给容器加 is-open）；
+   移开后延迟收起，避免两枚之间穿缝隙时闪一下。 */
 .side-dock {
   position: fixed;
-  left: 0;
+  left: -8px;                        /* 整列一半藏在屏幕外 */
   top: 50%;
   z-index: 90;
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  width: 38px;                       /* 默认宽度只够露出一个 emoji */
+  gap: 8px;                          /* 胶囊之间留缝，视觉上是一个个分开的 */
+  width: 42px;                       /* 只作为定位锚点，宽度不参与扩张 */
   padding: 10px 0;
-  max-height: calc(100vh - 80px);    /* 首页 + 7 个模块，窗口很矮时也不会顶出屏幕 */
-  overflow-x: hidden;                /* 收起时把文字直接裁掉，只留图标 */
-  overflow-y: auto;
-  background: var(--white);
-  border: 1px solid var(--border);
-  border-left: none;
-  border-radius: 0 14px 14px 0;
-  box-shadow: var(--shadow);
-  transform: translate(-6px, -50%);  /* 再往屏幕外挪一点，更像“藏在屏幕边上” */
-  opacity: .55;
-  transition: width .26s cubic-bezier(.22, .61, .36, 1),
-              transform .26s cubic-bezier(.22, .61, .36, 1),
-              opacity .2s ease,
-              box-shadow .26s ease;
+  transform: translateY(-50%);
+  pointer-events: none;              /* 透明容器不挡页面，只有胶囊本身可点 */
 }
-
-.side-dock:hover,
-.side-dock:focus-within {
-  /* 宽度按内容实测收窄（图标 18 + 间隔 10 + 最长说明 9 个汉字），避免右侧大片留白 */
-  width: 176px;
-  transform: translate(0, -50%);
-  opacity: 1;
-  box-shadow: var(--shadow-lg);
-}
-/* 抽屉内部不显示滚动条（只在窗口极矮时才需要滚动） */
-.side-dock::-webkit-scrollbar { width: 0; height: 0; }
 
 .side-dock-item {
   display: flex;
   flex: 0 0 auto;
+  align-self: flex-start;            /* 不被 42px 的容器拉宽 */
   align-items: center;
   gap: 10px;
-  height: 48px;                      /* 行高拉开，图标之间更分散 */
-  padding: 0 8px;
-  margin: 0 4px;
-  border-radius: 8px;
+  width: 42px;                       /* 收起时 42×42 正好是圆形 */
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--white);
   color: var(--text-sub);
   white-space: nowrap;
-  transition: background .16s ease, color .16s ease;
+  overflow: hidden;                  /* 收起时把文字裁掉，只留 emoji */
+  box-shadow: var(--shadow);
+  pointer-events: auto;              /* 容器是 pointer-events:none，这里要收回来 */
+  opacity: .55;                      /* 平时压低透明度，悬浮的那枚恢复 1 */
+  transition: width .24s cubic-bezier(.22, .61, .36, 1),
+              transform .24s cubic-bezier(.22, .61, .36, 1),
+              opacity .2s ease,
+              background .16s ease, color .16s ease,
+              border-color .16s ease, box-shadow .16s ease;
+}
+/* 悬浮任意一枚时整列一起展开：12 内边距 + 18 图标 + 10 间隔 + 120 文字 + 12 内边距 = 172 */
+.side-dock.is-open .side-dock-item {
+  width: 172px;
+  opacity: 1;
+  transform: translateX(8px);        /* 整列从屏幕边缘滑出来 */
 }
 .side-dock-item:hover,
 .side-dock-item:focus-visible,
 .side-dock-item.active {
   background: var(--primary-light);
+  border-color: #bfdbfe;
   color: var(--primary-dark);
+  box-shadow: 0 4px 12px rgba(59, 130, 246, .18);
 }
 
 /* 图标列宽度写死，收起时只看得见它 */
@@ -477,22 +595,25 @@
   opacity: 0;                        /* 收起时不显示文字 */
   transition: opacity .16s ease;
 }
-.side-dock:hover .side-dock-text,
-.side-dock:focus-within .side-dock-text {
+/* 整列展开时所有文字一起淡入 */
+.side-dock.is-open .side-dock-text {
   opacity: 1;
-  transition-delay: .08s;            /* 等抽屉滑出来一点再淡入 */
+  transition-delay: .06s;            /* 等胶囊拉开一点再淡入 */
 }
 .side-dock-name { font-size: 14px; font-weight: 600; line-height: 1.25; }
 .side-dock-desc { font-size: 12px; line-height: 1.25; color: var(--text-light); }
-/* 万一以后说明更长：宁可省略号，也不要把面板撑宽 */
+/* 万一以后说明更长：宁可省略号，也不要把胶囊撑宽 */
 .side-dock-name,
 .side-dock-desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* 触屏设备没有 hover：常驻露出图标（点图标直接进模块），不展开文字 */
+/* 触屏设备没有 hover：圆形常驻在屏幕内（点图标直接进模块），点了也不展开 */
 @media (hover: none) {
-  .side-dock { width: 44px; transform: translate(0, -50%); opacity: .8; }
-  .side-dock:hover,
-  .side-dock:focus-within { width: 44px; transform: translate(0, -50%); }
+  .side-dock { left: 0; }
+  .side-dock-item { opacity: .8; }
+  .side-dock.is-open .side-dock-item,
+  .side-dock-item:hover,
+  .side-dock-item:focus-visible { width: 42px; transform: none; }
+  .side-dock.is-open .side-dock-text { opacity: 0; }
 }
 
 .badge {
@@ -636,6 +757,58 @@ input[type="file"]::file-selector-button:hover {
 .list-item-main { display: flex; justify-content: space-between; gap: 12px; }
 .list-item-title { font-weight: 500; word-break: break-word; }
 .list-item-meta { margin-top: 6px; font-size: 12px; color: var(--text-light); }
+
+/* ---------------- 日程看板：未完成 / 已完成 两列 ---------------- */
+.todo-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.todo-col {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #fbfdff;
+}
+.todo-col.is-done { background: #fafafa; }
+.todo-col-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+}
+.todo-col-count {
+  margin-left: auto;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--primary-light);
+  color: var(--primary-dark);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+}
+.todo-col.is-done .todo-col-count { background: #f1f5f9; color: var(--text-sub); }
+/* 列体：最多完整显示 5 条（高度由 JS 实测写入 max-height），超过 5 条在列内滑动 */
+.todo-col-body {
+  padding: 0 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;          /* 滑到底不会带着整页一起滚 */
+  scrollbar-gutter: stable;              /* 预留滚动条宽度，出现/消失都不会让文字重排 */
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+.todo-col-body::-webkit-scrollbar { width: 6px; }
+.todo-col-body::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+.todo-col-body::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+.todo-col-body::-webkit-scrollbar-track { background: transparent; }
+.todo-col-body .list-item:last-child { border-bottom: none; }
+.todo-col .load-more { padding: 10px 0; }
+@media (max-width: 720px) {
+  .todo-board { grid-template-columns: minmax(0, 1fr); }
+}
 
 /* ---------------- 弹窗 ---------------- */
 .mask {
@@ -789,29 +962,232 @@ input[type="file"]::file-selector-button:hover {
   font-size: 20px;
 }
 
-/* 列表项的主体文字 + 右侧操作区（相册 / 文件 / 笔记共用） */
+/* 列表项的主体文字 + 右侧操作区（相册 / 文件共用） */
 .timeline-body { flex: 1; min-width: 0; }
 .timeline-name { font-weight: 500; word-break: break-word; }
 .timeline-sub { margin-top: 2px; font-size: 12px; color: var(--text-sub); word-break: break-word; }
 .timeline-actions { display: flex; gap: 2px; flex-shrink: 0; }
 
-/* ---------------- 筛选 chip（笔记分组） ---------------- */
-.chip-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-.chip {
-  padding: 5px 12px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--white);
-  color: var(--text-sub);
-  font-size: 13px;
-  cursor: pointer;
-  transition: border-color .18s ease, color .18s ease, background .18s ease;
+/* ---------------- 笔记本：左侧分组 + 右侧长条卡片 ---------------- */
+/* 外层仍是 .container-narrow（760）+ 单张 .card，只在卡片内部做两栏 */
+.note-layout {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  gap: 18px;
 }
-.chip:hover { border-color: #bfdbfe; color: var(--primary-dark); }
-.chip.active { background: var(--primary-light); border-color: #bfdbfe; color: var(--primary-dark); font-weight: 600; }
+/* 左侧分组列：和右侧笔记列之间用一条竖线分开 */
+.note-side {
+  padding-right: 18px;
+  border-right: 1px solid var(--border);
+}
+.note-side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px 10px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .4px;
+  color: var(--text-light);
+}
+.note-group-list { display: flex; flex-direction: column; gap: 4px; }
+.note-group-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-sub);
+  font-family: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background .16s ease, color .16s ease, border-color .16s ease;
+}
+.note-group-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.note-group-item:hover { background: #f8fafc; color: var(--primary-dark); }
+.note-group-item.active {
+  background: var(--primary-light);
+  border-color: #bfdbfe;
+  color: var(--primary-dark);
+  font-weight: 600;
+}
+.note-group-empty { padding: 6px 8px; font-size: 12px; color: var(--text-light); }
+
+/* 右侧笔记：一条条独立的白色长条卡片，之间留 12px 空隙 */
+.note-main { min-width: 0; }
+.note-list { display: flex; flex-direction: column; gap: 12px; }
+.note-card {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-left: 3px solid #bfdbfe;    /* 左侧淡蓝竖条，长条卡片的视觉记号 */
+  border-radius: var(--radius);
+  background: var(--white);
+  box-shadow: var(--shadow);
+  cursor: pointer;                    /* 整张卡片可点：查看全文 */
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+.note-card:hover {
+  border-color: #bfdbfe;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, .08);
+}
+.note-card-main { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+/* 正文默认最多 4 行（超出显示省略号），点卡片在弹窗里看全文 */
+.note-card-text {
+  flex: 1;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+/* 详情弹窗里的全文：保留换行，太长时弹窗内部滚动 */
+.note-detail-text {
+  max-height: 55vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.7;
+}
+/* 详情弹窗顶部的上一条 / 下一条 */
+.note-detail-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.note-detail-pos { font-size: 12px; color: var(--text-light); }
+.note-detail-nav .btn-text:disabled { opacity: .45; cursor: not-allowed; }
+.note-card-actions { display: flex; gap: 2px; flex-shrink: 0; }
+.note-card-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-light);
+}
+.note-card-meta .meta-tag { margin-right: 0; }
+
+/* ---------------- 公告编辑：卡片列表 + 添加（最多 3 条） ---------------- */
+.notice-editor-list { display: flex; flex-direction: column; gap: 10px; }
+.notice-item {
+  padding: 10px 12px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid #bfdbfe;      /* 和笔记卡片同样的淡蓝竖条 */
+  border-radius: var(--radius);
+  background: var(--white);
+  box-shadow: var(--shadow);
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+.notice-item:hover { border-color: #bfdbfe; }
+.notice-item.is-editing {
+  border-color: #bfdbfe;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, .08);
+}
+.notice-item-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.notice-item-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-light);
+}
+.notice-item-no {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--primary-light);
+  color: var(--primary-dark);
+  font-size: 11px;
+  font-weight: 600;
+}
+.notice-item-actions { display: flex; gap: 2px; flex-shrink: 0; }
+/* 只读态正文：最多 3 行，点一下展开编辑 */
+.notice-item-text {
+  margin-top: 6px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+  cursor: text;
+}
+.notice-item-area { margin-top: 8px; font-size: 13px; line-height: 1.65; }
+.notice-item-foot { display: flex; justify-content: flex-end; margin-top: 4px; }
+.notice-item-count { font-size: 11px; color: var(--text-light); }
+.notice-editor-empty {
+  padding: 20px 12px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  background: #fbfdff;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-light);
+}
+.notice-editor-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+}
+.notice-editor-foot .form-tip { margin-top: 0; line-height: 1.5; text-align: right; }
+.notice-editor-foot .btn:disabled { opacity: .55; cursor: not-allowed; }
+@media (max-width: 520px) {
+  .notice-editor-foot { flex-direction: column; align-items: stretch; }
+  .notice-editor-foot .form-tip { text-align: left; }
+}
+
+
+/* 窄屏：分组折到笔记上方，横向铺开 */
+@media (max-width: 720px) {
+  .note-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .note-side {
+    padding: 0 0 10px;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+  .note-side-head { padding-left: 2px; }
+  .note-group-list { flex-direction: row; flex-wrap: wrap; }
+  .note-group-item { width: auto; border-color: var(--border); background: var(--white); }
+}
 
 /* 卡片头部右侧的按钮组 */
 .card-head-actions { display: flex; align-items: center; gap: 8px; }
+
+/* ---------------- 留言板：写留言（默认收起，点「+ 写留言」才展开） ---------------- */
+.message-compose { animation: fadeIn .18s ease; }
+.message-compose-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+}
+.message-count { font-size: 12px; }
 
 
 /* ---------------- 响应式 ---------------- */
@@ -823,7 +1199,7 @@ input[type="file"]::file-selector-button:hover {
   .table th, .table td { padding: 9px 10px; }
 }
 
-/* ---------------- 时间线（日记 / 相册 / 文件 / 笔记） ---------------- */
+/* ---------------- 时间线（日记 / 相册 / 文件） ---------------- */
 .timeline { position: relative; padding-left: 18px; }
 /* 列表为空（只有空状态）时不要画出那条竖线 */
 .timeline.is-empty { padding-left: 0; }

@@ -27,10 +27,10 @@
       { id: 1, diary: '开坑 myCloud，希望这个项目能撑起简历。', status: 1, createTime: '2026-11-20T22:00:00', updateTime: null }
     ],
     todo: [
-      { id: 4, content: '补全笔记模块的 CRUD 接口', deadline: '2026-12-05T18:00:00', status: 0, createTime: '2026-11-27T09:00:00', updateTime: null },
-      { id: 3, content: '把留言模块的 SQL 自测一遍', deadline: '2026-11-29T18:00:00', status: 0, createTime: '2026-11-26T09:00:00', updateTime: null },
-      { id: 2, content: '整理 myCloud.md 接口文档', deadline: '2026-11-28T18:00:00', status: 1, createTime: '2026-11-24T09:00:00', updateTime: '2026-11-28T10:00:00' },
-      { id: 1, content: '搭建 Nacos + 网关骨架', deadline: '2026-11-22T18:00:00', status: 1, createTime: '2026-11-20T09:00:00', updateTime: '2026-11-21T16:00:00' }
+      { id: 4, content: '补全笔记模块的 CRUD 接口', status: 0, createTime: '2026-11-27T09:00:00', updateTime: null },
+      { id: 3, content: '把留言模块的 SQL 自测一遍', status: 0, createTime: '2026-11-26T09:00:00', updateTime: null },
+      { id: 2, content: '整理 myCloud.md 接口文档', status: 1, createTime: '2026-11-24T09:00:00', updateTime: '2026-11-28T10:00:00' },
+      { id: 1, content: '搭建 Nacos + 网关骨架', status: 1, createTime: '2026-11-20T09:00:00', updateTime: '2026-11-21T16:00:00' }
     ],
     album: [
       { id: 3, photoName: '海边的日落.jpg', description: '十月旅行', url: 'https://picsum.photos/id/1015/800/600', status: 1, createTime: '2026-11-24T18:20:00' },
@@ -100,7 +100,7 @@
       return { id: nextId(DB.diary), diary: readValue(payload, 'diary') || '', status: 1, createTime: now, updateTime: now };
     }
     if (mod === 'todo') {
-      return { id: nextId(DB.todo), content: readValue(payload, 'content') || '', deadline: readValue(payload, 'deadline') || null, status: 0, createTime: now, updateTime: now };
+      return { id: nextId(DB.todo), content: readValue(payload, 'content') || '', status: 0, createTime: now, updateTime: now };
     }
     if (mod === 'album') {
       return {
@@ -193,6 +193,12 @@
       if (method === 'POST' && segs[0] === 'done') {
         const item = list.find(function (i) { return i.id === id; });
         if (item) { item.status = 1; item.updateTime = nowStr(); }
+        return {};
+      }
+      /* POST /todo/undo/{id} —— 撤销完成（改回未完成） */
+      if (method === 'POST' && segs[0] === 'undo') {
+        const item = list.find(function (i) { return i.id === id; });
+        if (item) { item.status = 0; item.updateTime = nowStr(); }
         return {};
       }
     }

@@ -30,7 +30,7 @@
       const rows = songs.map(function (song) {
         return '' +
           '<div class="song-row">' +
-            '<span class="song-no">' + (song.sortNo || '—') + '</span>' +
+            '<span class="song-no">' + (song.id || '—') + '</span>' +
             '<span class="song-name" title="' + UI.escapeHtml(song.songName || '') + '">' +
               UI.escapeHtml(song.songName || '未命名') + '</span>' +
             '<span class="song-singer" title="' + UI.escapeHtml(song.singer || '') + '">' +

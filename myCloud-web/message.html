@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>留言板 · myCloud</title>
-  <link rel="stylesheet" href="css/base.css?v=20261130g">
-  <link rel="stylesheet" href="css/layout.css?v=20261130g">
+  <link rel="stylesheet" href="css/base.css?v=20261130y">
+  <link rel="stylesheet" href="css/layout.css?v=20261130y">
 </head>
 <body>
 
@@ -15,19 +15,23 @@
   <div class="page-head">
     <div>
       <h3 class="page-title">留言板</h3>
-      <p class="page-desc">发布留言与他人互动，可按用户 ID 筛选查看，也能删除自己的留言；新留言排在前面，向下滚动自动加载更多。</p>
+      <p class="page-desc">点右上角「+ 写留言」发布留言，也能删除自己的留言；新留言排在前面，向下滚动自动加载更多。</p>
     </div>
+    <button class="btn btn-primary" id="btnWrite" type="button">+ 写留言</button>
   </div>
 
-  <!-- 发布留言 -->
-  <section class="card">
-    <div class="card-head"><span>发布留言</span></div>
+  <!-- 写留言：默认收起，点「+ 写留言」才展开 -->
+  <section class="card message-compose hidden" id="composeCard">
+    <div class="card-head">
+      <span>写留言</span>
+      <button class="btn-text btn-sm" id="btnCancelWrite" type="button">收起</button>
+    </div>
     <div class="card-body">
       <textarea id="messageInput" class="textarea" rows="3" maxlength="500"
                 placeholder="说点什么吧…（最多 500 字）"></textarea>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px">
-        <span class="text-sub" style="font-size:12px"><span id="charCount">0</span>/500</span>
-        <button class="btn btn-primary" id="btnSend" type="button">发布</button>
+      <div class="message-compose-foot">
+        <span class="text-sub message-count"><span id="charCount">0</span>/500</span>
+        <button class="btn btn-primary" id="btnSend" type="button">发送留言</button>
       </div>
     </div>
   </section>
@@ -47,10 +51,10 @@
   </section>
 </main>
 
-<script src="js/config.js?v=20261130g"></script>
-<script src="js/ui.js?v=20261130g"></script>
-<script src="js/request.js?v=20261130g"></script>
-<script src="js/auth.js?v=20261130g"></script>
-<script src="js/pages/message.js?v=20261130g"></script>
+<script src="js/config.js?v=20261130y"></script>
+<script src="js/ui.js?v=20261130y"></script>
+<script src="js/request.js?v=20261130y"></script>
+<script src="js/auth.js?v=20261130y"></script>
+<script src="js/pages/message.js?v=20261130y"></script>
 </body>
 </html>

@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>笔记本 · myCloud</title>
-  <link rel="stylesheet" href="css/base.css?v=20261130g">
-  <link rel="stylesheet" href="css/layout.css?v=20261130g">
+  <link rel="stylesheet" href="css/base.css?v=20261130y">
+  <link rel="stylesheet" href="css/layout.css?v=20261130y">
 </head>
 <body>
 
@@ -17,7 +17,7 @@
       <h3 class="page-title">笔记本</h3>
       <p class="page-desc">
         随手记录笔记，支持新建、修改、删除，还能新建分组把笔记归类；
-        按时间倒序排列，向下滚动自动加载更多。
+        左侧切换分组，右侧按时间倒序展示，向下滚动自动加载更多。
       </p>
     </div>
     <button class="btn btn-primary" id="btnNewNote" type="button">+ 新建笔记</button>
@@ -31,19 +31,29 @@
         <button class="btn btn-ghost btn-sm" id="btnRefresh" type="button">刷新</button>
       </div>
     </div>
-    <div class="card-body">
-      <div class="chip-bar" id="groupList"></div>
-      <div class="timeline" id="noteList"></div>
-      <div class="load-more" id="loadMoreWrap"></div>
+    <div class="card-body note-layout">
+      <!-- 左侧分组：竖排选择，窄屏自动折成横向 -->
+      <aside class="note-side">
+        <div class="note-side-head">
+          <span>分组</span>
+        </div>
+        <div class="note-group-list" id="groupList"></div>
+      </aside>
+
+      <!-- 右侧笔记：分隔开的长条卡片 -->
+      <div class="note-main">
+        <div class="note-list" id="noteList"></div>
+        <div class="load-more" id="loadMoreWrap"></div>
+      </div>
     </div>
   </section>
 </main>
 
-<script src="js/config.js?v=20261130g"></script>
-<script src="js/ui.js?v=20261130g"></script>
-<script src="js/request.js?v=20261130g"></script>
-<script src="js/mock.js?v=20261130g"></script>
-<script src="js/auth.js?v=20261130g"></script>
-<script src="js/pages/note.js?v=20261130g"></script>
+<script src="js/config.js?v=20261130y"></script>
+<script src="js/ui.js?v=20261130y"></script>
+<script src="js/request.js?v=20261130y"></script>
+<script src="js/mock.js?v=20261130y"></script>
+<script src="js/auth.js?v=20261130y"></script>
+<script src="js/pages/note.js?v=20261130y"></script>
 </body>
 </html>

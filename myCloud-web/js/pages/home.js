@@ -26,7 +26,7 @@
   function renderProfile(u) {
     const user = u || {};
     const username = user.username || '朋友';
-    $('welcome').textContent = '你好，' + username;
+    $('welcome').textContent = (user.bio || '').trim() || ('你好，' + username);
     $('profileName').textContent = username;
     $('profileEmail').textContent = user.email || '—';
     avatarFallback.textContent = String(username.charAt(0) || '?');
@@ -48,6 +48,11 @@
   // 先用 localStorage 缓存渲染（不闪），再异步拉取最新资料
   renderProfile(Auth.getUser());
   Auth.loadMe().then(renderProfile);
+
+  // 顶栏「修改个人信息」保存后同步刷新资料卡
+  window.addEventListener('mycloud:user-updated', function (event) {
+    renderProfile(event.detail || Auth.getUser());
+  });
 
   avatarBox.addEventListener('click', function () {
     if (avatarBox.classList.contains('uploading')) return;

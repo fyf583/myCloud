@@ -39,13 +39,17 @@
   }
 
   function renderGroups() {
-    // 分组改成顶部 chip 筛选：不再占用左侧一整列，避免和左侧悬浮导航形成两套侧栏
-    const items = ['<button class="chip' + (state.groupId === null ? ' active' : '') +
-      '" type="button" data-gid="">全部笔记</button>'];
+    // 分组放在左侧竖排：全部笔记 + 各分组；窄屏时由 CSS 自动折成横向一排
+    const items = ['<button class="note-group-item' + (state.groupId === null ? ' active' : '') +
+      '" type="button" data-gid=""><span class="note-group-name">全部笔记</span></button>'];
     state.groups.forEach(function (g) {
-      items.push('<button class="chip' + (state.groupId === g.id ? ' active' : '') +
-        '" type="button" data-gid="' + g.id + '">' + UI.escapeHtml(g.groupName) + '</button>');
+      items.push('<button class="note-group-item' + (state.groupId === g.id ? ' active' : '') +
+        '" type="button" data-gid="' + g.id + '"><span class="note-group-name">' +
+        UI.escapeHtml(g.groupName) + '</span></button>');
     });
+    if (!state.groups.length) {
+      items.push('<div class="note-group-empty">还没有分组</div>');
+    }
     $('groupList').innerHTML = items.join('');
   }
 
@@ -82,29 +86,106 @@
       : state.notes.filter(function (n) { return n.typeId === state.groupId; });
 
     if (!list.length) {
-      listEl.classList.add('is-empty');
       listEl.innerHTML = UI.emptyHTML('这里还没有笔记', '📒');
       return;
     }
-    listEl.classList.remove('is-empty');
 
+    // 每条笔记是一张独立的长条卡片；正文最多显示 4 行，点卡片看全文
     listEl.innerHTML = list.map(function (n) {
       return '' +
-        '<div class="timeline-item">' +
-          '<div class="list-item-main" style="align-items:flex-start">' +
-            '<div class="timeline-text" style="flex:1;min-width:0">' + UI.escapeHtml(n.note) + '</div>' +
-            '<div class="timeline-actions">' +
+        '<div class="note-card" data-note-id="' + n.id + '" title="点击查看全文">' +
+          '<div class="note-card-main">' +
+            '<div class="note-card-text">' + UI.escapeHtml(n.note) + '</div>' +
+            '<div class="note-card-actions">' +
               '<button class="btn-text btn-sm" data-edit="' + n.id + '" type="button">编辑</button>' +
               '<button class="btn-text btn-sm" data-move="' + n.id + '" type="button">分组</button>' +
               '<button class="btn-text danger btn-sm" data-del="' + n.id + '" type="button">删除</button>' +
             '</div>' +
           '</div>' +
-          '<div class="list-item-meta">' +
-            '<span class="meta-tag">' + UI.escapeHtml(groupName(n.typeId) || '未分组') + '</span>#' + n.id +
-            ' · ' + UI.escapeHtml(UI.formatTime(n.createTime)) +
+          '<div class="note-card-meta">' +
+            '<span class="meta-tag">' + UI.escapeHtml(groupName(n.typeId) || '未分组') + '</span>' +
+            '#' + n.id + ' · ' + UI.escapeHtml(UI.formatTime(n.createTime)) +
           '</div>' +
         '</div>';
     }).join('');
+  }
+
+  /** 当前分组下正在展示的笔记列表（左右切换用） */
+  function currentNoteList() {
+    return state.groupId === null
+      ? state.notes
+      : state.notes.filter(function (n) { return n.typeId === state.groupId; });
+  }
+
+  function noteDetailHTML(note) {
+    return '<div class="note-detail-text">' + UI.escapeHtml(note.note) + '</div>' +
+      '<div class="note-card-meta">' +
+        '<span class="meta-tag">' + UI.escapeHtml(groupName(note.typeId) || '未分组') + '</span>' +
+        '#' + note.id + ' · ' + UI.escapeHtml(UI.formatTime(note.createTime)) +
+      '</div>';
+  }
+
+  /** 点击卡片：弹窗查看全文，支持 ‹ › 按钮和键盘 ← → 左右切换 */
+  function openNoteDetail(note) {
+    const list = currentNoteList();
+    if (!list.length) return;
+    let index = list.findIndex(function (n) { return String(n.id) === String(note.id); });
+    if (index < 0) index = 0;
+
+    const modal = UI.modal({
+      title: '笔记详情',
+      body:
+        '<div class="note-detail-nav">' +
+          '<button class="btn-text btn-sm" data-note-prev type="button">‹ 上一条</button>' +
+          '<span class="note-detail-pos" id="noteDetailPos"></span>' +
+          '<button class="btn-text btn-sm" data-note-next type="button">下一条 ›</button>' +
+        '</div>' +
+        '<div id="noteDetailBody"></div>',
+      okText: '关闭',
+      showCancel: false
+    });
+
+    const navEl = modal.body.querySelector('.note-detail-nav');
+    const posEl = modal.body.querySelector('#noteDetailPos');
+    const bodyEl = modal.body.querySelector('#noteDetailBody');
+    const prevBtn = navEl.querySelector('[data-note-prev]');
+    const nextBtn = navEl.querySelector('[data-note-next]');
+
+    function render() {
+      bodyEl.innerHTML = noteDetailHTML(list[index]);
+      posEl.textContent = (index + 1) + ' / ' + list.length;
+      const single = list.length < 2;
+      prevBtn.disabled = single;
+      nextBtn.disabled = single;
+    }
+
+    function step(delta) {
+      if (list.length < 2) return;
+      index = (index + delta + list.length) % list.length;   // 首尾循环
+      render();
+    }
+
+    navEl.addEventListener('click', function (event) {
+      if (event.target.closest('[data-note-prev]')) step(-1);
+      else if (event.target.closest('[data-note-next]')) step(1);
+    });
+
+    // 键盘 ← → 也能切；弹窗关闭后移除监听
+    function onKeydown(event) {
+      if (event.key === 'ArrowLeft') { event.preventDefault(); step(-1); }
+      else if (event.key === 'ArrowRight') { event.preventDefault(); step(1); }
+    }
+    document.addEventListener('keydown', onKeydown);
+    const mask = modal.body.closest('.mask');
+    const observer = new MutationObserver(function () {
+      if (!document.body.contains(mask)) {
+        observer.disconnect();
+        document.removeEventListener('keydown', onKeydown);
+      }
+    });
+    observer.observe(document.body, { childList: true });
+
+    render();
   }
 
   function renderMore(mode) {
@@ -201,6 +282,19 @@
 
   /* ---------------- 列表操作 ---------------- */
   listEl.addEventListener('click', async function (event) {
+    // 点卡片空白处 = 查看全文；卡片里的按钮（编辑/分组/删除）走下面的操作逻辑
+    if (!event.target.closest('button')) {
+      const selected = window.getSelection ? String(window.getSelection()) : '';
+      if (selected) return;            // 正在选中文字时不要弹详情
+      const card = event.target.closest('.note-card');
+      if (card) {
+        const id = card.getAttribute('data-note-id');
+        const note = state.notes.find(function (n) { return String(n.id) === String(id); });
+        if (note) openNoteDetail(note);
+        return;
+      }
+    }
+
     const editBtn = event.target.closest('[data-edit]');
     const moveBtn = event.target.closest('[data-move]');
     const delBtn = event.target.closest('[data-del]');

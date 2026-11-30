@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>待做日程 · myCloud</title>
-  <link rel="stylesheet" href="css/base.css?v=20261130g">
-  <link rel="stylesheet" href="css/layout.css?v=20261130g">
+  <link rel="stylesheet" href="css/base.css?v=20261130y">
+  <link rel="stylesheet" href="css/layout.css?v=20261130y">
 </head>
 <body>
 
@@ -16,8 +16,7 @@
     <div>
       <h3 class="page-title">待做日程</h3>
       <p class="page-desc">
-        添加待办和截止时间，可修改内容、勾选完成或撤销，不需要的可以删除；
-        顶部下拉框可切换查看全部 / 未完成 / 已完成。
+        左边是未完成的日程、右边是已完成的；可修改内容、勾选完成，已完成的可撤销，不需要的可以删掉。
       </p>
     </div>
     <button class="btn btn-primary" id="btnNewTodo" type="button">+ 新建日程</button>
@@ -25,28 +24,38 @@
 
   <section class="card">
     <div class="card-head">
-      <span>日程列表</span>
-      <div style="display:flex;gap:6px;align-items:center">
-        <select class="select" id="statusFilter" style="width:110px;padding:5px 8px">
-          <option value="">全部状态</option>
-          <option value="0">未完成</option>
-          <option value="1">已完成</option>
-        </select>
-        <button class="btn btn-ghost btn-sm" id="btnRefresh" type="button">刷新</button>
-      </div>
+      <span>日程看板</span>
+      <button class="btn btn-ghost btn-sm" id="btnRefresh" type="button">刷新</button>
     </div>
     <div class="card-body">
-      <div id="todoList"></div>
-      <div class="load-more" id="loadMoreWrap"></div>
+      <div class="todo-board">
+        <section class="todo-col">
+          <div class="todo-col-head">
+            <span class="todo-col-title">未完成</span>
+            <span class="todo-col-count" id="todoCount0">0</span>
+          </div>
+          <div class="todo-col-body" id="todoCol0"></div>
+          <div class="load-more" id="todoMore0"></div>
+        </section>
+
+        <section class="todo-col is-done">
+          <div class="todo-col-head">
+            <span class="todo-col-title">已完成</span>
+            <span class="todo-col-count" id="todoCount1">0</span>
+          </div>
+          <div class="todo-col-body" id="todoCol1"></div>
+          <div class="load-more" id="todoMore1"></div>
+        </section>
+      </div>
     </div>
   </section>
 </main>
 
-<script src="js/config.js?v=20261130g"></script>
-<script src="js/ui.js?v=20261130g"></script>
-<script src="js/request.js?v=20261130g"></script>
-<script src="js/mock.js?v=20261130g"></script>
-<script src="js/auth.js?v=20261130g"></script>
-<script src="js/pages/todo.js?v=20261130g"></script>
+<script src="js/config.js?v=20261130y"></script>
+<script src="js/ui.js?v=20261130y"></script>
+<script src="js/request.js?v=20261130y"></script>
+<script src="js/mock.js?v=20261130y"></script>
+<script src="js/auth.js?v=20261130y"></script>
+<script src="js/pages/todo.js?v=20261130y"></script>
 </body>
 </html>
