@@ -36,6 +36,12 @@ public class LoginServiceImpl implements LoginService {
     public static final String LOGIN_KEY_PREFIX = RedisKeys.LOGIN_TOKEN_PREFIX;
     public static final String LOGIN_KEY_CAPTCHA = RedisKeys.LOGIN_CAPTCHA_PREFIX;
 
+    /** 连续登录失败上限：达到后锁定 LOGIN_FAIL_WINDOW_MINUTES 分钟 */
+    private static final int MAX_LOGIN_FAIL = 5;
+
+    /** 登录失败计数窗口（分钟） */
+    private static final long LOGIN_FAIL_WINDOW_MINUTES = 10;
+
     /** 邮箱格式：与 RegisterDTO 上的 @Pattern 一致，服务层再兜底校验一次 */
     private static final Pattern EMAIL_PATTERN =
             Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
@@ -48,18 +54,24 @@ public class LoginServiceImpl implements LoginService {
      * @return 返回token
      */
     public String login(LoginDTO loginDTO) {
-        String username = loginDTO.getUsername();
+        String username = loginDTO.getUsername() == null ? "" : loginDTO.getUsername().trim();
         String password = loginDTO.getPassword();
+        String failKey = RedisKeys.LOGIN_FAIL_PREFIX + username;
+
+        // 失败次数达上限直接拒绝：不再查库/比对密码，避免暴力破解拖慢数据库
+        if (isLoginLocked(failKey)) {
+            throw new LoginException("密码错误次数过多，请 " + LOGIN_FAIL_WINDOW_MINUTES + " 分钟后再试");
+        }
 
         User user = loginMapper.selectUserByUsername(username);
-        if(user==null){
+        if (user == null || password == null || !passwordEncoder.matches(password, user.getPassword())) {
+            recordLoginFail(failKey);
+            // 用户不存在和密码错误返回同一句话，避免暴露账号是否存在
             throw new LoginException("用户名或密码错误");
         }
-        String realPassword = user.getPassword();
-        // 校验密码
-        if(!passwordEncoder.matches(password,realPassword)){
-            throw new LoginException("用户名或密码错误");
-        }
+
+        // 登录成功清空失败计数
+        stringRedisTemplate.delete(failKey);
 
         // 生成token，存入Redis
         Long userId = user.getId();
@@ -67,6 +79,28 @@ public class LoginServiceImpl implements LoginService {
         stringRedisTemplate.opsForValue().set(LOGIN_KEY_PREFIX+userId,token,7, TimeUnit.DAYS);
 
         return token;
+    }
+
+    /** 失败次数是否已达上限 */
+    private boolean isLoginLocked(String failKey) {
+        String value = stringRedisTemplate.opsForValue().get(failKey);
+        if (value == null) {
+            return false;
+        }
+        try {
+            return Long.parseLong(value) >= MAX_LOGIN_FAIL;
+        } catch (NumberFormatException e) {
+            stringRedisTemplate.delete(failKey);
+            return false;
+        }
+    }
+
+    /** 记录一次失败：首次失败时设置 10 分钟窗口（固定窗口，从第一次失败算起） */
+    private void recordLoginFail(String failKey) {
+        Long count = stringRedisTemplate.opsForValue().increment(failKey);
+        if (count != null && count == 1L) {
+            stringRedisTemplate.expire(failKey, LOGIN_FAIL_WINDOW_MINUTES, TimeUnit.MINUTES);
+        }
     }
 
     /**

@@ -18,7 +18,7 @@ public class LoginController {
     private LoginService loginService;
 
     @PostMapping("/login")
-    public Result<String> login(@RequestBody LoginDTO loginDTO) {
+    public Result<String> login(@Valid @RequestBody LoginDTO loginDTO) {
         String token = loginService.login(loginDTO);
         return Result.success(token);
     }

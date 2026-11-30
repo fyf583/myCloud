@@ -20,6 +20,9 @@ public final class RedisKeys {
     /** 顶栏公告：{@code notice:list} = JSON 数组（最多 3 条，每条 ≤200 字），不设 TTL */
     public static final String NOTICE_LIST = "notice:list";
 
+    /** 登录失败计数：{@code login:fail:{username}} = 次数，TTL 10 分钟 */
+    public static final String LOGIN_FAIL_PREFIX = "login:fail:";
+
     private RedisKeys() {
     }
 }
