@@ -39,7 +39,8 @@ CREATE TABLE IF NOT EXISTS `message` (
   `create_time` datetime NOT NULL,
   `update_time` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
-  KEY `message_create_time_id_index` (`create_time`,`id`)
+  KEY `message_create_time_id_index` (`create_time`,`id`),
+  KEY `idx_message_status_ct_id` (`status`,`create_time`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ------------------------------------------------------------
@@ -54,7 +55,9 @@ CREATE TABLE IF NOT EXISTS `note` (
   `update_time` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_note_create_time` (`create_time`),
-  KEY `idx_note_type_id` (`type_id`)
+  KEY `idx_note_type_id` (`type_id`),
+  KEY `idx_note_status_ct_id` (`status`,`create_time`,`id`),
+  KEY `idx_note_type_status_ct_id` (`type_id`,`status`,`create_time`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS `note_group` (
@@ -63,7 +66,8 @@ CREATE TABLE IF NOT EXISTS `note_group` (
   `status` int NOT NULL DEFAULT '1',
   `create_time` datetime NOT NULL,
   `update_time` datetime DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_note_group_status_ct_id` (`status`,`create_time`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ------------------------------------------------------------
@@ -76,7 +80,8 @@ CREATE TABLE IF NOT EXISTS `diary` (
   `create_time` datetime NOT NULL,
   `update_time` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
-  KEY `idx_diary_create_time` (`create_time`)
+  KEY `idx_diary_create_time` (`create_time`),
+  KEY `idx_diary_status_ct_id` (`status`,`create_time`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ------------------------------------------------------------
@@ -92,7 +97,8 @@ CREATE TABLE IF NOT EXISTS `album` (
   `create_time` datetime NOT NULL COMMENT '上传时间',
   `update_time` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
-  KEY `idx_album_create_time` (`create_time`)
+  KEY `idx_album_create_time` (`create_time`),
+  KEY `idx_album_status_ct_id` (`status`,`create_time`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ------------------------------------------------------------
@@ -106,7 +112,8 @@ CREATE TABLE IF NOT EXISTS `todo` (
   `update_time` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_todo_create_time` (`create_time`),
-  KEY `idx_todo_status` (`status`)
+  KEY `idx_todo_status` (`status`),
+  KEY `idx_todo_status_ct_id` (`status`,`create_time`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ------------------------------------------------------------
@@ -123,7 +130,8 @@ CREATE TABLE IF NOT EXISTS `file` (
   `update_time` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_file_stored_name` (`stored_name`),
-  KEY `idx_file_create_time` (`create_time`)
+  KEY `idx_file_create_time` (`create_time`),
+  KEY `idx_file_status_ct_id` (`status`,`create_time`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ------------------------------------------------------------
@@ -138,5 +146,6 @@ CREATE TABLE IF NOT EXISTS `song` (
   `create_time` datetime NOT NULL COMMENT '导入时间（用于按年月分组）',
   `update_time` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
-  KEY `idx_song_create_time` (`create_time`)
+  KEY `idx_song_create_time` (`create_time`),
+  KEY `idx_song_status_ct_id` (`status`,`create_time`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
