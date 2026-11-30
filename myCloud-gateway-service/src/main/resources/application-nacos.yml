@@ -1,0 +1,24 @@
+# ============================================================
+# Nacos 服务发现模式（只有 SPRING_PROFILES_ACTIVE=nacos 时生效）
+# 启动：start-all.ps1 -Nacos -NacosAddr 192.168.177.128:8848
+# 前提：Nacos 已启动，Windows 能访问 8848（HTTP/控制台）和 9848（gRPC）
+# ============================================================
+spring:
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_ADDR:192.168.177.128:8848}
+        enabled: true
+
+# 网关路由目标：从「本地直连」换成「按服务名负载均衡」
+# key 与 application.yaml 中 ${mycloud.route.xxx:http://localhost:port} 的占位符一一对应
+mycloud:
+  route:
+    user: lb://mycloud-user-service
+    message: lb://mycloud-message-service
+    note: lb://mycloud-note-service
+    diary: lb://mycloud-diary-service
+    album: lb://mycloud-album-service
+    todo: lb://mycloud-todo-service
+    file: lb://mycloud-file-service
+    song: lb://mycloud-song-service

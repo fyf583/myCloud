@@ -7,13 +7,20 @@ spring:
     url: jdbc:mysql://localhost:3306/my_cloud?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
     username: root
     password: fyf58333
+  data:
+    redis:
+      # 顶栏公告（notice:list）和登录会话共用同一个 Redis
+      host: localhost
+      port: 6379
+      timeout: 3s
   application:
     name: mycloud-message-service
   cloud:
     nacos:
       discovery:
-        server-addr: localhost:8848
-        enabled: false          # 本地联调：暂未安装 Nacos，关闭服务发现（装好 Nacos 后改为 true）
+        # 默认关闭，本地直连即可跑；Nacos 起来后设置 NACOS_ENABLED=true + NACOS_ADDR 再启动
+        server-addr: ${NACOS_ADDR:localhost:8848}
+        enabled: ${NACOS_ENABLED:false}
 
 # MyBatis配置
 mybatis:

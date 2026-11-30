@@ -26,6 +26,12 @@
             <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>
         </dependency>
 
+        <!-- lb://mycloud-xxx-service（Nacos 服务发现 + 负载均衡）需要它，不然网关路由解析不了服务名 -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-loadbalancer</artifactId>
+        </dependency>
+
         <!-- 校验登录会话（login:token:{userId}）用，必须是响应式 Redis 客户端 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
