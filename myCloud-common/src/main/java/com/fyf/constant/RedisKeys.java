@@ -17,6 +17,9 @@ public final class RedisKeys {
     /** 用户头像：{@code user:avatar:{userId}} = data URL，不设 TTL */
     public static final String USER_AVATAR_PREFIX = "user:avatar:";
 
+    /** 顶栏公告：{@code notice:list} = JSON 数组（最多 3 条，每条 ≤200 字），不设 TTL */
+    public static final String NOTICE_LIST = "notice:list";
+
     private RedisKeys() {
     }
 }
