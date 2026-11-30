@@ -63,7 +63,6 @@ public class TodoServiceImpl implements TodoService {
 
         Todo todo = new Todo();
         todo.setContent(content);
-        todo.setDeadline(todoDTO.getDeadline());
         todo.setStatus(TodoStatusEnum.UNDONE.getCode());
 
         if (todoMapper.insertTodo(todo) != 1) {
@@ -72,7 +71,7 @@ public class TodoServiceImpl implements TodoService {
     }
 
     /**
-     * 修改日程：只改内容与截止时间，状态统一走 /todo/done
+     * 修改日程：只改内容，状态统一走 /todo/done
      */
     @Override
     public void updateTodo(Long todoId, TodoDTO todoDTO) {
@@ -82,8 +81,6 @@ public class TodoServiceImpl implements TodoService {
         Todo todo = new Todo();
         todo.setId(todoId);
         todo.setContent(content);
-        // 允许把截止时间清空，所以这里直接使用前端值（可能为 null）
-        todo.setDeadline(todoDTO.getDeadline());
 
         if (todoMapper.updateTodoContent(todo, TodoStatusEnum.DELETE.getCode()) != 1) {
             throw new TodoException("修改日程失败");
@@ -98,6 +95,20 @@ public class TodoServiceImpl implements TodoService {
         Todo todo = new Todo();
         todo.setId(todoId);
         todo.setStatus(TodoStatusEnum.DONE.getCode());
+
+        if (todoMapper.updateTodoStatus(todo, TodoStatusEnum.DELETE.getCode()) != 1) {
+            throw new TodoException("日程不存在或已删除");
+        }
+    }
+
+    /**
+     * 撤销完成：把已完成日程改回未完成（status 1 → 0），重复调用幂等
+     */
+    @Override
+    public void undoTodo(Long todoId) {
+        Todo todo = new Todo();
+        todo.setId(todoId);
+        todo.setStatus(TodoStatusEnum.UNDONE.getCode());
 
         if (todoMapper.updateTodoStatus(todo, TodoStatusEnum.DELETE.getCode()) != 1) {
             throw new TodoException("日程不存在或已删除");

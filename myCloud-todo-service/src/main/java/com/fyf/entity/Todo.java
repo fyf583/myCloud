@@ -20,9 +20,6 @@ public class Todo {
     /** 待做内容 */
     private String content;
 
-    /** 截止时间，可为空 */
-    private LocalDateTime deadline;
-
     /** 0 未完成、1 已完成、2 已删除 */
     private Integer status;
 

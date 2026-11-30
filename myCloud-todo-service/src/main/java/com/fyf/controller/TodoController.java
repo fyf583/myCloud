@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.*;
  * POST /todo                 新建日程
  * POST /todo/{todoId}        修改日程
  * POST /todo/done/{todoId}   完成日程
+ * POST /todo/undo/{todoId}   撤销完成（改回未完成）
  * POST /todo/rm/{todoId}     删除日程
  * </pre>
  */
@@ -52,6 +53,13 @@ public class TodoController {
     @PostMapping("/done/{todoId}")
     public Result<Void> doneTodo(@PathVariable("todoId") Long todoId) {
         todoService.markDone(todoId);
+        return Result.success();
+    }
+
+    /** 撤销完成（已完成 → 未完成） */
+    @PostMapping("/undo/{todoId}")
+    public Result<Void> undoTodo(@PathVariable("todoId") Long todoId) {
+        todoService.undoTodo(todoId);
         return Result.success();
     }
 

@@ -18,9 +18,6 @@ public class TodoDTO {
     /** 待做内容 */
     private String content;
 
-    /** 截止时间，可为空 */
-    private LocalDateTime deadline;
-
     /** 0 未完成、1 已完成 */
     private Integer status;
 

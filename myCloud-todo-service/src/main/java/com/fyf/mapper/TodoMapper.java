@@ -25,11 +25,11 @@ public interface TodoMapper {
     /** 新建日程 */
     Integer insertTodo(Todo todo);
 
-    /** 修改内容与截止时间（deadline 允许被清空，所以这里不做 null 判断） */
+    /** 修改日程内容 */
     Integer updateTodoContent(@Param("todo") Todo todo,
                               @Param("deleteStatus") Integer deleteStatus);
 
-    /** 修改状态（完成 / 删除） */
+    /** 修改状态（完成 / 撤销 / 删除） */
     Integer updateTodoStatus(@Param("todo") Todo todo,
                              @Param("deleteStatus") Integer deleteStatus);
 }

@@ -3,7 +3,7 @@
 <mapper namespace="com.fyf.mapper.TodoMapper">
 
     <select id="getTodos" resultType="com.fyf.dto.TodoDTO">
-        select id, content, deadline, status, create_time as createTime
+        select id, content, status, create_time as createTime
         from todo
         <where>
             <if test="cursorId!=null and cursorTime!=null">
@@ -17,7 +17,7 @@
     </select>
 
     <select id="getTodoById" resultType="com.fyf.dto.TodoDTO">
-        select id, content, deadline, status, create_time as createTime
+        select id, content, status, create_time as createTime
         from todo
         where id=#{id}
         <if test="deleteStatus!=null">and status&lt;&gt;#{deleteStatus}</if>
@@ -27,7 +27,6 @@
         insert into todo
         <trim prefix="(" suffix=")" suffixOverrides=",">
             <if test="content!=null">content,</if>
-            <if test="deadline!=null">deadline,</if>
             <if test="status!=null">status,</if>
             <if test="createTime!=null">create_time,</if>
             <if test="updateTime!=null">update_time,</if>
@@ -35,18 +34,16 @@
         values
         <trim prefix="(" suffix=")" suffixOverrides=",">
             <if test="content!=null">#{content},</if>
-            <if test="deadline!=null">#{deadline},</if>
             <if test="status!=null">#{status},</if>
             <if test="createTime!=null">#{createTime},</if>
             <if test="updateTime!=null">#{updateTime},</if>
         </trim>
     </insert>
 
-    <!-- deadline 需要支持被清空，所以不做 null 判断 -->
+    <!-- 只改内容与更新时间（状态统一走 updateTodoStatus） -->
     <update id="updateTodoContent">
         update todo
         set content=#{todo.content},
-            deadline=#{todo.deadline},
             update_time=#{todo.updateTime}
         where id=#{todo.id}
         <if test="deleteStatus!=null">and status&lt;&gt;#{deleteStatus}</if>
