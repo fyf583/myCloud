@@ -10,16 +10,14 @@ import java.time.LocalDateTime;
 
 /**
  * 歌曲实体（对应表 song）
- * 说明：歌单只记录 序号 / 歌名 / 歌手 / 导入时间，不保存音频文件，也不提供播放。
+ * 说明：歌单只记录 歌名 / 歌手 / 导入时间，不保存音频文件，也不提供播放；
+ *      序号直接用主键 id（sort_no 已废弃删除，不再单独维护）。
  */
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
 public class Song {
     private Long id;
-
-    /** 序号（由程序统计，每个用户从 1 递增） */
-    private Integer sortNo;
 
     /** 歌曲名称 */
     private String songName;

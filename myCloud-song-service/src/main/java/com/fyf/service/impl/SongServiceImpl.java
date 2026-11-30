@@ -23,8 +23,8 @@ import java.util.Map;
 /**
  * 我的歌单实现
  * <p>
- * 只记录歌曲信息（序号 / 歌名 / 歌手 / 导入时间），不保存音频文件，也不提供播放。
- * 列表按导入时间的年月分组：年月倒序，组内按序号升序。
+ * 只记录歌曲信息（歌名 / 歌手 / 导入时间），不保存音频文件，也不提供播放。
+ * 序号直接用主键 id（sort_no 已废弃删除）；列表按导入时间的年月分组：年月倒序，组内按 id 升序。
  */
 @Service
 @Slf4j
@@ -75,8 +75,7 @@ public class SongServiceImpl implements SongService {
         if (songSaveDTO == null) {
             throw new SongException("歌曲信息不能为空");
         }
-        // 序号由服务端统计：取当前最大序号 +1
-        Song song = buildSong(songSaveDTO, nextSortNo());
+        Song song = buildSong(songSaveDTO);
         if (songMapper.insertSong(song) != 1) {
             throw new SongException("添加歌曲失败");
         }
@@ -95,14 +94,12 @@ public class SongServiceImpl implements SongService {
         // 同一批共用一个导入时间，保证年月分组一致
         LocalDateTime importTime = LocalDateTime.now();
         List<Song> rows = new ArrayList<>();
-        // 序号统一由服务端统计：从「当前最大序号 +1」开始，按导入顺序连续递增
-        int nextNo = nextSortNo();
         for (SongSaveDTO dto : songs) {
             // 识别结果里可能有空行，跳过而不是整批失败
             if (dto == null || dto.getSongName() == null || dto.getSongName().isBlank()) {
                 continue;
             }
-            Song song = buildSong(dto, nextNo++);
+            Song song = buildSong(dto);
             // 批量插入不经过 AutoFill 切面（参数是 List），导入时间在这里统一赋值
             song.setCreateTime(importTime);
             rows.add(song);
@@ -129,24 +126,12 @@ public class SongServiceImpl implements SongService {
 
     /* ---------------- 内部方法 ---------------- */
 
-    private Song buildSong(SongSaveDTO dto, int sortNo) {
+    private Song buildSong(SongSaveDTO dto) {
         Song song = new Song();
-        song.setSortNo(sortNo);
         song.setSongName(validateSongName(dto.getSongName()));
         song.setSinger(resolveSinger(dto.getSinger()));
         song.setStatus(SongStatusEnum.NORMAL.getCode());
         return song;
-    }
-
-    /** 手动添加 / 批量导入时，新歌接在已有序号后面 */
-    private int nextSortNo() {
-        int max = 0;
-        for (SongDTO song : songMapper.getSongs(SongStatusEnum.NORMAL.getCode())) {
-            if (song.getSortNo() != null && song.getSortNo() > max) {
-                max = song.getSortNo();
-            }
-        }
-        return max + 1;
     }
 
     /** 歌曲名校验 */

@@ -3,28 +3,27 @@
 <mapper namespace="com.fyf.mapper.SongMapper">
 
     <select id="getSongs" resultType="com.fyf.dto.SongDTO">
-        select id, sort_no as sortNo, song_name as songName, singer, create_time as createTime
+        select id, song_name as songName, singer, create_time as createTime
         from song
         where status = #{status}
-        order by create_time desc, sort_no asc, id asc
+        order by create_time desc, id asc
     </select>
 
     <insert id="insertSong">
-        insert into song (sort_no, song_name, singer, status, create_time)
-        values (#{sortNo}, #{songName}, #{singer}, #{status}, #{createTime})
+        insert into song (song_name, singer, status, create_time)
+        values (#{songName}, #{singer}, #{status}, #{createTime})
     </insert>
 
     <insert id="insertBatch">
-        insert into song (sort_no, song_name, singer, status, create_time) values
+        insert into song (song_name, singer, status, create_time) values
         <foreach collection="list" item="item" separator=",">
-            (#{item.sortNo}, #{item.songName}, #{item.singer}, #{item.status}, #{item.createTime})
+            (#{item.songName}, #{item.singer}, #{item.status}, #{item.createTime})
         </foreach>
     </insert>
 
     <update id="updateSong">
         update song
         <set>
-            <if test="song.sortNo!=null">sort_no=#{song.sortNo},</if>
             <if test="song.songName!=null">song_name=#{song.songName},</if>
             <if test="song.singer!=null">singer=#{song.singer},</if>
             <if test="song.status!=null">status=#{song.status},</if>
