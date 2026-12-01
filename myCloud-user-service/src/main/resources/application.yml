@@ -6,7 +6,8 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://localhost:3306/my_cloud?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
     username: root
-    password: fyf58333
+    # 密码走环境变量，本地不设也能跑（默认值仅用于开发）；生产用 MYSQL_PASSWORD 覆盖
+    password: ${MYSQL_PASSWORD:fyf58333}
   application:
     name: mycloud-user-service
   servlet:
@@ -27,7 +28,12 @@ mybatis:
   type-aliases-package: com.fyf.entity
   configuration:
     map-underscore-to-camel-case: true
-    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+# SQL 日志：StdOutImpl 无视日志级别直接把 SQL 打到控制台（无时间戳/级别），
+# 改用 slf4j 由 logging.level 控制；排查时调 debug，生产可调回 info
+logging:
+  level:
+    com.fyf.mapper: debug
 
 # JWT 密钥：留空则用 myCloud-common 里的内置默认值；
 # 生产环境通过环境变量 MYCLOUD_JWT_SECRET 覆盖（必须与网关保持一致）
