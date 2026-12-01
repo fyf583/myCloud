@@ -27,7 +27,7 @@
         <if test="status!=null">and status=#{status}</if>
     </select>
 
-    <insert id="insertNote">
+    <insert id="insertNote" useGeneratedKeys="true" keyProperty="id">
         insert into note
         <trim prefix="(" suffix=")" suffixOverrides=",">
             <if test="note!=null">note,</if>

@@ -55,6 +55,11 @@
             <groupId>com.alibaba.cloud</groupId>
             <artifactId>spring-cloud-starter-alibaba-nacos-config</artifactId>
         </dependency>
+        <!-- 消息队列：搜索事件走 RabbitMQ；mycloud.mq.enabled=false 时发布器静默跳过，不影响业务 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-amqp</artifactId>
+        </dependency>
         <!-- 单元测试：JWT / 异常映射 / 魔数识别等纯逻辑测试，不需要启动 Spring 容器 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

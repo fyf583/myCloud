@@ -6,6 +6,7 @@ import com.fyf.dto.NoteGroupDTO;
 import com.fyf.entity.Note;
 import com.fyf.entity.NoteGroup;
 import com.fyf.enums.NoteStatusEnum;
+import com.fyf.event.SearchEventPublisher;
 import com.fyf.exception.NoteException;
 import com.fyf.mapper.NoteMapper;
 import com.fyf.result.CursorPageResult;
@@ -14,7 +15,9 @@ import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class NoteServiceImpl implements NoteService {
@@ -22,8 +25,14 @@ public class NoteServiceImpl implements NoteService {
     /** 每页最大条数 */
     private static final int MAX_PAGE_SIZE = 20;
 
+    /** 搜索事件里的索引名 */
+    private static final String EVENT_INDEX = "note";
+
     @Resource
     private NoteMapper noteMapper;
+
+    @Resource
+    private SearchEventPublisher searchEventPublisher;
 
     /**
      * 笔记缩略：游标分页（create_time desc, id desc）
@@ -81,6 +90,8 @@ public class NoteServiceImpl implements NoteService {
         if (noteMapper.insertNote(note) != 1) {
             throw new NoteException("新建笔记失败");
         }
+        // 插入后 id 由 useGeneratedKeys 回填，这里才有 id 可发事件
+        publishUpsert(note.getId(), note.getNote(), note.getTypeId());
     }
 
     /**
@@ -102,6 +113,7 @@ public class NoteServiceImpl implements NoteService {
         if (noteMapper.updateNote(note) != 1) {
             throw new NoteException("修改笔记失败");
         }
+        publishUpsert(noteId, note.getNote(), null);
     }
 
     /**
@@ -115,6 +127,7 @@ public class NoteServiceImpl implements NoteService {
         if (noteMapper.updateNoteGroup(noteId, typeId, LocalDateTime.now()) != 1) {
             throw new NoteException("笔记分组失败");
         }
+        publishUpsert(noteId, null, typeId);
     }
 
     /**
@@ -129,6 +142,7 @@ public class NoteServiceImpl implements NoteService {
         if (noteMapper.updateNote(note) != 1) {
             throw new NoteException("删除笔记失败");
         }
+        searchEventPublisher.delete(EVENT_INDEX, noteId);
     }
 
     /**
@@ -174,6 +188,18 @@ public class NoteServiceImpl implements NoteService {
             result.setNextCursorTime(last.getCreateTime());
         }
         return result;
+    }
+
+    /** 发搜索事件：内容/分组为空时只带非空字段（消费者按 id 幂等更新） */
+    private void publishUpsert(Long noteId, String content, Long typeId) {
+        Map<String, Object> payload = new HashMap<>();
+        if (content != null) {
+            payload.put("content", content);
+        }
+        if (typeId != null) {
+            payload.put("typeId", typeId);
+        }
+        searchEventPublisher.upsert(EVENT_INDEX, noteId, payload);
     }
 
     /** pageSize 兜底：空/非正数/超上限都按 20 处理 */

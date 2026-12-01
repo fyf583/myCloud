@@ -20,6 +20,13 @@ spring:
       host: localhost
       port: 6379
       timeout: 3s
+  # RabbitMQ：搜索事件用；mycloud.mq.enabled=false 时不会建立任何连接
+  rabbitmq:
+    host: ${MQ_HOST:localhost}
+    port: ${MQ_PORT:5672}
+    username: ${MQ_USER:guest}
+    password: ${MQ_PASS:guest}
+    connection-timeout: 3s
 
 mybatis:
   mapper-locations: classpath:mapper/*.xml
@@ -41,9 +48,18 @@ management:
   endpoint:
     health:
       show-details: never
+  health:
+    rabbit:
+      # 关闭时不让 RabbitMQ 健康项把整体 health 拉成 DOWN
+      enabled: ${MQ_ENABLED:false}
 
 # JWT 密钥：留空则用 myCloud-common 里的内置默认值；
 # 生产环境通过环境变量 MYCLOUD_JWT_SECRET 或 Nacos 覆盖（网关与 user-service 必须一致）
 mycloud:
   jwt:
     secret: ${MYCLOUD_JWT_SECRET:}
+  # 搜索事件开关：默认关闭，开启后业务写操作会向 RabbitMQ 发事件
+  mq:
+    enabled: ${MQ_ENABLED:false}
+    exchange: mycloud.search
+    queue: mycloud.search.queue
