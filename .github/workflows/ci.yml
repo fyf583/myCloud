@@ -1,0 +1,47 @@
+name: CI
+
+# 只做「离线可跑」的检查：编译 9 个模块 + 跑纯单元测试。
+# 单测不依赖 MySQL / Redis / Nacos，所以不需要 service 容器。
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 根 pom 是 Java 17，但 myCloud-user-service 单独使用 source/target 21 + --enable-preview（历史遗留），
+      # 所以 CI 必须用 JDK 21；JDK 21 编译 target 17 的模块没问题。
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Unit tests
+        run: mvn -B -ntp test
+
+      - name: Package all modules
+        run: mvn -B -ntp -DskipTests package
+
+      - name: Upload surefire reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: '**/target/surefire-reports/**'
+          if-no-files-found: ignore
