@@ -115,6 +115,8 @@ GitHub Actions（`.github/workflows/ci.yml`）在每次 push / PR 到 `main` 时
 - 列表接口统一游标分页，索引为 `(create_time, id)` 复合索引
 - 改 `css/`、`js/` 后必须同步 bump 9 个 html 与 `myCloud-web/README.md` 里的 `?v=` 版本号：
   `powershell -File scripts\bump-web-version.ps1`（`-DryRun` 只看不写，`-Version 20261201a` 指定版本）
+- MySQL 密码不写进仓库：放本机 `secrets/local.env`（已 gitignore）或设 `MYSQL_PASSWORD`，
+  `scripts/start-all.ps1` 会自动读取；也可临时用 `-MysqlPassword '...'` 传入
 - 环境变量：`NACOS_ENABLED` / `NACOS_ADDR` / `SPRING_PROFILES_ACTIVE` / `SPRING_CONFIG_IMPORT` / `MYCLOUD_JWT_SECRET` / `MYCLOUD_REDIS_EXE` / `MYSQL_PASSWORD`
 - 配置分层：Nacos（可选）> 环境变量 > `myCloud-common` 的 `mycloud-defaults.yaml` > 代码内置默认值，详见 [docs/CONFIG.md](docs/CONFIG.md)
 - SQL 日志由 `logging.level.com.fyf.mapper` 控制（默认 debug，生产可调 info）

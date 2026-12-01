@@ -36,6 +36,8 @@ logs/
 *.tmp
 # 基础设施本地密码（infra/.env，仅 .env.example 入库）
 infra/.env
+# 本机密钥（MYSQL_PASSWORD 等），绝不入库
+secrets/
 
 ### VS Code ###
 .vscode/

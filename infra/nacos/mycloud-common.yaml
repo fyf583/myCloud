@@ -12,15 +12,16 @@
 #   数据库地址/账号/密码、Redis 地址、JWT 密钥等。
 #
 # 密码两种写法：
-#   1) 保留 ${MYSQL_PASSWORD:...} 占位符 —— 由运行服务的环境变量决定（推荐，Nacos 里不落明文）
-#   2) 推送时用 -MysqlPassword '新密码' 直接写死 —— 适合无法改环境变量的机器
+#   1) 保留 ${MYSQL_PASSWORD:} 占位符 —— 由运行服务的环境变量决定（推荐，Nacos 里不落明文；
+#      scripts/start-all.ps1 会读取 <仓库>/secrets/local.env 并注入）
+#   2) 推送时用 -MysqlPassword '密码' 直接写死 —— 适合无法改环境变量的机器
 # ============================================================
 spring:
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://localhost:3306/my_cloud?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
     username: root
-    password: ${MYSQL_PASSWORD:fyf58333}
+    password: ${MYSQL_PASSWORD:}
   data:
     redis:
       host: localhost

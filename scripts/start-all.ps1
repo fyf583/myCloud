@@ -20,7 +20,9 @@ param(
     [int]$WebPort = 5500,
     [switch]$SkipRedis,
     [switch]$SkipWeb,
-    [switch]$SkipCommonInstall
+    [switch]$SkipCommonInstall,
+    # MySQL 密码：优先本参数，其次环境变量 MYSQL_PASSWORD，最后读 <仓库>/secrets/local.env
+    [string]$MysqlPassword
 )
 
 $ErrorActionPreference = 'Stop'
@@ -40,6 +42,28 @@ if (-not $RedisPath) {
 }
 if ($RedisPath -and -not $RedisConf) {
     $RedisConf = Join-Path (Split-Path -Parent $RedisPath) 'redis.windows.conf'
+}
+
+# MySQL 密码：仓库里不再保存明文，按「-MysqlPassword > 环境变量 > secrets/local.env」取得后注入子进程
+if ($MysqlPassword) {
+    $env:MYSQL_PASSWORD = $MysqlPassword
+    Write-Output 'mysql: password from -MysqlPassword'
+} elseif ($env:MYSQL_PASSWORD) {
+    Write-Output 'mysql: password from env MYSQL_PASSWORD'
+} else {
+    $secretsFile = Join-Path $RepoRoot 'secrets\local.env'
+    if (Test-Path $secretsFile) {
+        foreach ($line in Get-Content -LiteralPath $secretsFile -Encoding UTF8) {
+            if ($line -match '^\s*MYSQL_PASSWORD\s*=\s*(.+?)\s*$') { $env:MYSQL_PASSWORD = $Matches[1] }
+        }
+        if ($env:MYSQL_PASSWORD) {
+            Write-Output 'mysql: password from secrets/local.env'
+        } else {
+            Write-Output 'mysql: secrets/local.env 里没有 MYSQL_PASSWORD'
+        }
+    } else {
+        Write-Output 'mysql: 未提供密码（-MysqlPassword / 环境变量 / secrets/local.env），本地模式会连不上库'
+    }
 }
 
 $mvnCmd = Get-Command mvn.cmd -ErrorAction SilentlyContinue

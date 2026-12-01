@@ -11,8 +11,9 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://localhost:3306/my_cloud?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
     username: root
-    # 密码：环境变量优先；本地不设也能跑（默认值仅开发用），生产用 MYSQL_PASSWORD 或 Nacos 覆盖
-    password: ${MYSQL_PASSWORD:fyf58333}
+    # 密码不再有默认值：按「-MysqlPassword 参数 > 环境变量 MYSQL_PASSWORD > <仓库>/secrets/local.env」提供，
+    # scripts/start-all.ps1 会自动读取 secrets/local.env 并注入环境变量
+    password: ${MYSQL_PASSWORD:}
   # 网关与 user-service 共用同一套 Redis：登录时写 login:token:{userId}，网关据此校验会话
   data:
     redis:

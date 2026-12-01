@@ -42,24 +42,28 @@ Nacos 控制台：<http://192.168.177.128:8848/nacos> → 配置管理 → 配�
 
 ## 4. MySQL 密码轮换 runbook
 
-> 背景：密码曾以明文出现在仓库历史里，建议轮换。轮换后**只有 Nacos 里那一处**需要更新。
+> 仓库与 Nacos 里都**不再保存密码明文**：密码只在本机 `secrets/local.env`（已 gitignore）
+> 或环境变量 `MYSQL_PASSWORD` 中，`scripts/start-all.ps1` 启动时自动读取并注入子进程。
 
 ```powershell
-# 1) 改 MySQL 密码（示例，按你的 MySQL 版本/账号调整）
-mysql -uroot -p -e "ALTER USER 'root'@'localhost' IDENTIFIED BY 'NewPass123!'; FLUSH PRIVILEGES;"
+# 1) 改本机 MySQL 密码（只影响 Windows 上的 MySQL80；VM 里的 mysql8 容器与本项目无关）
+mysql -uroot -p -e "ALTER USER 'root'@'localhost' IDENTIFIED BY '新密码'; FLUSH PRIVILEGES;"
 
-# 2) 把新密码写进 Nacos 配置（同时会把 ${MYSQL_PASSWORD:...} 替换成字面量）
-powershell -File scripts\nacos-push-config.ps1 -NacosAddr 192.168.177.128:8848 -MysqlPassword 'NewPass123!'
+# 2) 把新密码写进本机密钥文件（不入库）：secrets/local.env 内容为 MYSQL_PASSWORD=新密码
+notepad secrets\local.env
 
-# 3) 全量重启（Nacos 模式），9 个服务会读到新密码
-powershell -File scripts\start-all.ps1 -Nacos -NacosAddr 192.168.177.128:8848
+# 3) 重启（改密码后旧连接池全部失效，必须重启）
+powershell -File scripts\start-all.ps1            # 日志第一行会打印 mysql: password from secrets/local.env
 powershell -File scripts\health.ps1
 
-# 4) 本地 MySQL 客户端/IDE 的数据源同步改掉
+# 4) 同步更新 IDEA / Navicat / Workbench 里 root@localhost 的密码；
+#    若以后用 infra/docker-compose.yml，记得在 infra/.env 里填 MYSQL_ROOT_PASSWORD
 ```
 
-替代做法（不把密码写进 Nacos）：设置环境变量 `MYSQL_PASSWORD=NewPass123!` 后再启动，
-Nacos 里保留 `${MYSQL_PASSWORD:...}` 占位符即可。
+- 不想用 secrets 文件：`powershell -File scripts\start-all.ps1 -MysqlPassword '新密码'`
+- 多机共享：把密码以明文推进 Nacos（`scripts\nacos-push-config.ps1 -MysqlPassword '新密码'`），
+  仓库与 classpath 里仍保持 `${MYSQL_PASSWORD:}` 占位符
+- `!`、`$`、引号等字符在 PowerShell 里建议用单引号包裹；`secrets/local.env` 是逐行文本读取，不做任何求值
 
 ## 5. Docker Compose 固化基础设施
 
