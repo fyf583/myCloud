@@ -25,6 +25,8 @@ public class SecurityConfig {
                         .requestMatchers("/user/**").permitAll()
                         // 健康检查探针：只暴露 health，且 show-details=never，不含内部信息
                         .requestMatchers("/actuator/health").permitAll()
+                        // 接口文档（springdoc）：/v3/api-docs 提供 JSON，/swagger-ui/** 是页面
+                        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .anyRequest().authenticated()
                 );
         return http.build();
