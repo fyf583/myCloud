@@ -10,6 +10,7 @@ import com.fyf.exception.AlbumException;
 import com.fyf.mapper.AlbumMapper;
 import com.fyf.result.CursorPageResult;
 import com.fyf.service.AlbumService;
+import com.fyf.util.ImageMagic;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -183,26 +184,21 @@ public class AlbumServiceImpl implements AlbumService {
     }
 
     /**
-     * 文件头长度：12 字节足够识别 jpg / png / gif / webp / bmp。
-     * 只读文件头，不把整张图读进内存。
-     */
-    private static final int HEADER_LENGTH = 12;
-
-    /**
      * 用魔数判断真实图片类型并返回规范扩展名。
      * 不信任前端文件名与 Content-Type：伪装成 .png 的 HTML 会在这里被拒。
+     * 识别逻辑在 common 的 ImageMagic 里，便于单测覆盖（ImageMagicTest）。
      */
     private String detectImageExtension(MultipartFile file) {
-        byte[] header = new byte[HEADER_LENGTH];
+        byte[] header = new byte[ImageMagic.HEADER_LENGTH];
         int read;
         try (InputStream in = file.getInputStream()) {
-            read = in.readNBytes(header, 0, HEADER_LENGTH);
+            read = in.readNBytes(header, 0, ImageMagic.HEADER_LENGTH);
         } catch (IOException e) {
             log.error("读取图片文件头失败", e);
             throw new AlbumException("图片读取失败，请重新选择文件");
         }
 
-        String extension = matchImageExtension(header, read);
+        String extension = ImageMagic.match(header, read);
         if (extension == null) {
             throw new AlbumException("文件内容不是有效图片");
         }
@@ -211,28 +207,6 @@ public class AlbumServiceImpl implements AlbumService {
                     String.join("/", storageProperties.getAllowedExtensions()));
         }
         return extension;
-    }
-
-    /** 按文件头魔数匹配扩展名；匹配不到返回 null */
-    private String matchImageExtension(byte[] h, int len) {
-        if (len >= 3 && (h[0] & 0xFF) == 0xFF && (h[1] & 0xFF) == 0xD8 && (h[2] & 0xFF) == 0xFF) {
-            return "jpg";
-        }
-        if (len >= 8 && (h[0] & 0xFF) == 0x89 && h[1] == 'P' && h[2] == 'N' && h[3] == 'G'
-                && h[4] == 0x0D && h[5] == 0x0A && h[6] == 0x1A && h[7] == 0x0A) {
-            return "png";
-        }
-        if (len >= 4 && h[0] == 'G' && h[1] == 'I' && h[2] == 'F' && h[3] == '8') {
-            return "gif";
-        }
-        if (len >= 12 && h[0] == 'R' && h[1] == 'I' && h[2] == 'F' && h[3] == 'F'
-                && h[8] == 'W' && h[9] == 'E' && h[10] == 'B' && h[11] == 'P') {
-            return "webp";
-        }
-        if (len >= 2 && h[0] == 'B' && h[1] == 'M') {
-            return "bmp";
-        }
-        return null;
     }
 
     /** 照片名称：优先用前端传的，其次用原始文件名，超长截断 */
