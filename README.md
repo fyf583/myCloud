@@ -52,14 +52,18 @@ powershell -File scripts\health.ps1
 
 浏览器打开 <http://127.0.0.1:5500>（不要用 `file://` 直接打开，网关 CORS 只放行 5500/5501）。
 
-### Nacos 模式
+### Nacos 模式（服务发现 + 配置中心）
 
 ```powershell
+# 1) 把共享配置推到 Nacos（数据源 / Redis / MyBatis / 日志 / JWT）
+powershell -File scripts\nacos-push-config.ps1 -NacosAddr 192.168.177.128:8848
+
+# 2) 启动：9 个服务注册到 Nacos，网关路由由 http://localhost:808x 切换为 lb://mycloud-xxx-service，
+#    并通过 SPRING_CONFIG_IMPORT 叠加 Nacos 上的 mycloud-common.yaml（优先级高于 classpath 默认值）
 powershell -File scripts\start-all.ps1 -Nacos -NacosAddr 192.168.177.128:8848
 ```
 
-开启后 9 个服务注册到 Nacos，网关路由由 `http://localhost:808x` 切换为 `lb://mycloud-xxx-service`。
-排障手册见 [docs/NACOS.md](docs/NACOS.md)。
+配置分层、密码轮换、Compose 固化见 [docs/CONFIG.md](docs/CONFIG.md)；Nacos 安装排障见 [docs/NACOS.md](docs/NACOS.md)。
 
 ## 构建与测试
 
@@ -83,15 +87,22 @@ GitHub Actions（`.github/workflows/ci.yml`）在每次 push / PR 到 `main` 时
 ```
 .
 ├─ .github/workflows/ci.yml      # CI：mvn test + package
-├─ docs/NACOS.md                 # Nacos 启用与排障手册
+├─ docs/
+│  ├─ NACOS.md                   # Nacos 安装与服务发现排障
+│  └─ CONFIG.md                  # 配置分层 / 密码轮换 / Compose
+├─ infra/
+│  ├─ docker-compose.yml         # MySQL 8 + Redis 7 + Nacos 2.2.3（可选）
+│  ├─ .env.example               # 复制成 .env 使用
+│  └─ nacos/mycloud-common.yaml  # 推送到 Nacos 的共享配置
 ├─ scripts/
 │  ├─ start-all.ps1              # 一键启动（路径自动推导，支持 -Nacos/-LogDir/-Skip* 等）
 │  ├─ health.ps1                 # 自检：9 个健康探针 + 前端 + 网关 401
 │  ├─ bump-web-version.ps1       # 统一 bump 前端 ?v= 版本号（9 个 html + README）
+│  ├─ nacos-push-config.ps1      # 推送/查看 Nacos 共享配置
 │  ├─ serve_nocache.py           # no-cache 静态服务器
 │  └─ nacos-vm-setup.sh          # 在 VM 内启动 Nacos（Docker）
 ├─ sql/                          # 建表脚本 + migrate_* 增量脚本
-├─ myCloud-common/               # 公共模块
+├─ myCloud-common/               # 公共模块（含 mycloud-defaults.yaml 共享配置）
 ├─ myCloud-*-service/            # 8 个业务服务 + 网关
 └─ myCloud-web/                  # 前端页面
 ```
@@ -104,5 +115,6 @@ GitHub Actions（`.github/workflows/ci.yml`）在每次 push / PR 到 `main` 时
 - 列表接口统一游标分页，索引为 `(create_time, id)` 复合索引
 - 改 `css/`、`js/` 后必须同步 bump 9 个 html 与 `myCloud-web/README.md` 里的 `?v=` 版本号：
   `powershell -File scripts\bump-web-version.ps1`（`-DryRun` 只看不写，`-Version 20261201a` 指定版本）
-- 环境变量：`NACOS_ENABLED` / `NACOS_ADDR` / `SPRING_PROFILES_ACTIVE` / `MYCLOUD_JWT_SECRET` / `MYCLOUD_REDIS_EXE` / `MYSQL_PASSWORD`
+- 环境变量：`NACOS_ENABLED` / `NACOS_ADDR` / `SPRING_PROFILES_ACTIVE` / `SPRING_CONFIG_IMPORT` / `MYCLOUD_JWT_SECRET` / `MYCLOUD_REDIS_EXE` / `MYSQL_PASSWORD`
+- 配置分层：Nacos（可选）> 环境变量 > `myCloud-common` 的 `mycloud-defaults.yaml` > 代码内置默认值，详见 [docs/CONFIG.md](docs/CONFIG.md)
 - SQL 日志由 `logging.level.com.fyf.mapper` 控制（默认 debug，生产可调 info）

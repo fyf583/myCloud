@@ -1,0 +1,82 @@
+# myCloud 基础设施（可选）：MySQL 8 + Redis 7 + Nacos 2.2.3
+#
+# 用途：把「本地零散安装的 MySQL / Redis，以及跑在虚拟机里的 Nacos」固化成一份可复现的编排。
+# 注意：
+#   1) 本机 Windows 上如果已经装了 MySQL/Redis，端口会冲突，请先停掉本地服务，或改 .env 里的端口；
+#   2) 当前开发环境用的是「Windows MySQL + Windows Redis + VM 里的 Nacos」，本文件是可选替代方案；
+#   3) 首次启动 MySQL 会自动导入 ../sql/my_cloud.sql（建库建表）。
+#
+# 用法：
+#   cd infra
+#   copy .env.example .env        # 改掉 MYSQL_ROOT_PASSWORD
+#   docker compose up -d
+#   docker compose ps
+#   docker compose down           # 停止（数据保留在 volumes 里）
+#
+# 只校验语法（不启动）：
+#   docker compose --env-file .env.example config -q
+name: mycloud-infra
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: mycloud-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请先在 infra/.env 里设置 MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: my_cloud
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+08:00
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ../sql/my_cloud.sql:/docker-entrypoint-initdb.d/10-my_cloud.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+  redis:
+    image: redis:7
+    container_name: mycloud-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  nacos:
+    image: nacos/nacos-server:v2.2.3
+    container_name: mycloud-nacos
+    restart: unless-stopped
+    environment:
+      MODE: standalone
+      NACOS_AUTH_ENABLE: "false"
+      JVM_XMS: 256m
+      JVM_XMX: 512m
+      JVM_XMN: 128m
+      TZ: Asia/Shanghai
+    ports:
+      # 8848 控制台/HTTP，9848 是 2.x 客户端的 gRPC 端口（8848+1000），9849 是 raft
+      - "${NACOS_PORT:-8848}:8848"
+      - "${NACOS_GRPC_PORT:-9848}:9848"
+      - "${NACOS_RAFT_PORT:-9849}:9849"
+    volumes:
+      - nacos-data:/home/nacos/data
+
+volumes:
+  mysql-data:
+  redis-data:
+  nacos-data:

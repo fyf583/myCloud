@@ -34,6 +34,8 @@ build/
 logs/
 *.log
 *.tmp
+# 基础设施本地密码（infra/.env，仅 .env.example 入库）
+infra/.env
 
 ### VS Code ###
 .vscode/
