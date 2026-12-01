@@ -49,6 +49,12 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+        <!-- 配置中心：各服务通过 spring.config.import=optional:nacos:mycloud-common.yaml 引入共享配置，
+             放在 common 里只需加一次依赖，9 个模块（含网关）都能用 -->
+        <dependency>
+            <groupId>com.alibaba.cloud</groupId>
+            <artifactId>spring-cloud-starter-alibaba-nacos-config</artifactId>
+        </dependency>
         <!-- 单元测试：JWT / 异常映射 / 魔数识别等纯逻辑测试，不需要启动 Spring 容器 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

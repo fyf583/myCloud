@@ -1,20 +1,24 @@
 server:
   port: 8080
+
 spring:
   application:
     name: mycloud-gateway-service
-  data:
-    redis:
-      # 与 user-service 共用同一套 Redis：登录时写入 login:token:{userId}，网关据此判断会话是否仍然有效
-      host: localhost
-      port: 6379
-      timeout: 3s
+  # Redis（会话校验）/ 健康探针 / JWT 密钥都在共享配置文件里；
+  # Nacos 模式下 start-all 会追加 optional:nacos:mycloud-common.yaml（优先级更高）
+  config:
+    import: optional:classpath:mycloud-defaults.yaml
   cloud:
     nacos:
+      # 服务发现与配置中心共用一个地址（gRPC 端口 = 8848 + 1000）
+      server-addr: ${NACOS_ADDR:localhost:8848}
       discovery:
         # 默认关闭，本地直连即可跑；Nacos 起来后设置 NACOS_ENABLED=true + NACOS_ADDR 再启动
-        server-addr: ${NACOS_ADDR:localhost:8848}
         enabled: ${NACOS_ENABLED:false}
+      config:
+        # 配置中心同样受 NACOS_ENABLED 控制；本地模式直接用 classpath:mycloud-defaults.yaml
+        enabled: ${NACOS_ENABLED:false}
+        file-extension: yaml
     gateway:
       globalcors:
         add-to-simple-url-handler-mapping: true
@@ -83,20 +87,3 @@ spring:
             - Path=/song/**
           filters:
             - StripPrefix=0
-
-# JWT 密钥：留空则用 myCloud-common 里的内置默认值；
-# 生产环境通过环境变量 MYCLOUD_JWT_SECRET 覆盖（必须与 user-service 保持一致）
-mycloud:
-  jwt:
-    secret: ${MYCLOUD_JWT_SECRET:}
-
-# 健康检查：只暴露 health，show-details=never 避免泄露 Redis 信息
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health
-  endpoint:
-    health:
-      show-details: never
-

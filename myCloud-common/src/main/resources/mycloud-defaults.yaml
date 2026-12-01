@@ -1,0 +1,48 @@
+# myCloud 共享默认配置（随 myCloud-common 打进 classpath）
+#
+# 各服务通过 spring.config.import=optional:classpath:mycloud-defaults.yaml 引入，
+# 把「数据源 / Redis / MyBatis / 日志 / 健康探针 / JWT」这类 9 份重复配置收敛到这里。
+#
+# Nacos 模式（scripts/start-all.ps1 -Nacos）下，start-all 会把 SPRING_CONFIG_IMPORT 覆盖成
+#   optional:classpath:mycloud-defaults.yaml,optional:nacos:mycloud-common.yaml?group=MYCLOUD
+# 后引入的 Nacos 配置优先级更高，可在线覆盖这里的任意一项（例如数据库密码）。
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/my_cloud?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: root
+    # 密码：环境变量优先；本地不设也能跑（默认值仅开发用），生产用 MYSQL_PASSWORD 或 Nacos 覆盖
+    password: ${MYSQL_PASSWORD:fyf58333}
+  # 网关与 user-service 共用同一套 Redis：登录时写 login:token:{userId}，网关据此校验会话
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      timeout: 3s
+
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.fyf.entity
+  configuration:
+    map-underscore-to-camel-case: true
+
+# SQL 日志：由 logging.level 控制（排查时 debug，生产可调 info）
+logging:
+  level:
+    com.fyf.mapper: debug
+
+# 健康检查：只暴露 health，show-details=never 避免泄露数据源 / Redis 信息
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+# JWT 密钥：留空则用 myCloud-common 里的内置默认值；
+# 生产环境通过环境变量 MYCLOUD_JWT_SECRET 或 Nacos 覆盖（网关与 user-service 必须一致）
+mycloud:
+  jwt:
+    secret: ${MYCLOUD_JWT_SECRET:}

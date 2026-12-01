@@ -2,40 +2,20 @@ server:
   port: 8085
 
 spring:
-  datasource:
-    driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://localhost:3306/my_cloud?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
-    username: root
-    # 密码走环境变量，本地不设也能跑（默认值仅用于开发）；生产用 MYSQL_PASSWORD 覆盖
-    password: ${MYSQL_PASSWORD:fyf58333}
   application:
     name: mycloud-todo-service
+  # 数据源 / Redis / MyBatis / 日志 / 健康探针 / JWT 都在共享配置文件里；
+  # Nacos 模式下 start-all 会追加 optional:nacos:mycloud-common.yaml（优先级更高）
+  config:
+    import: optional:classpath:mycloud-defaults.yaml
   cloud:
     nacos:
+      # 服务发现与配置中心共用一个地址（gRPC 端口 = 8848 + 1000）
+      server-addr: ${NACOS_ADDR:localhost:8848}
       discovery:
         # 默认关闭，本地直连即可跑；Nacos 起来后设置 NACOS_ENABLED=true + NACOS_ADDR 再启动
-        server-addr: ${NACOS_ADDR:localhost:8848}
         enabled: ${NACOS_ENABLED:false}
-
-# MyBatis配置
-mybatis:
-  mapper-locations: classpath:mapper/*.xml
-  type-aliases-package: com.fyf.entity
-  configuration:
-    map-underscore-to-camel-case: true
-
-# SQL 日志：StdOutImpl 无视日志级别直接把 SQL 打到控制台（无时间戳/级别），
-# 改用 slf4j 由 logging.level 控制；排查时调 debug，生产可调回 info
-logging:
-  level:
-    com.fyf.mapper: debug
-
-# 健康检查：只暴露 health，show-details=never 避免泄露数据源信息
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health
-  endpoint:
-    health:
-      show-details: never
+      config:
+        # 配置中心同样受 NACOS_ENABLED 控制；本地模式直接用 classpath:mycloud-defaults.yaml
+        enabled: ${NACOS_ENABLED:false}
+        file-extension: yaml

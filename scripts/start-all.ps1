@@ -67,12 +67,15 @@ if ($Nacos) {
     $env:NACOS_ENABLED = 'true'
     $env:NACOS_ADDR = $NacosAddr
     $env:SPRING_PROFILES_ACTIVE = 'nacos'
-    Write-Output "nacos: enabled ($NacosAddr) - 服务注册 + 网关 lb://"
+    # 配置中心：在共享默认配置之后追加 Nacos 配置（后加载的优先级更高，可覆盖数据源/密码等）
+    $env:SPRING_CONFIG_IMPORT = 'optional:classpath:mycloud-defaults.yaml,optional:nacos:mycloud-common.yaml?group=MYCLOUD'
+    Write-Output "nacos: enabled ($NacosAddr) - 服务注册 + 网关 lb:// + 配置中心 mycloud-common.yaml"
 } else {
     Remove-Item Env:NACOS_ENABLED -ErrorAction SilentlyContinue
     Remove-Item Env:NACOS_ADDR -ErrorAction SilentlyContinue
     Remove-Item Env:SPRING_PROFILES_ACTIVE -ErrorAction SilentlyContinue
-    Write-Output 'nacos: disabled (本地直连)'
+    Remove-Item Env:SPRING_CONFIG_IMPORT -ErrorAction SilentlyContinue
+    Write-Output 'nacos: disabled (本地直连，配置来自 classpath:mycloud-defaults.yaml)'
 }
 
 # 1. 先安装 common：其它 9 个模块依赖本地仓库里的 myCloud-common jar。
