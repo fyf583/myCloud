@@ -30,7 +30,7 @@
 
 ## 环境要求
 
-- **JDK 21**（根 pom 为 17；`myCloud-user-service` 使用 21 + `--enable-preview`，故统一用 21，CI 同样使用 21）
+- **JDK 17**（根 pom 与 9 个模块统一使用 17；CI 同样使用 temurin 17）
 - Maven 3.9+
 - MySQL 8：建库 `my_cloud`，导入 `sql/my_cloud.sql`
 - Redis 7：网关与 user-service 共用（会话 `login:token:{userId}`、验证码、公告）
@@ -87,6 +87,7 @@ GitHub Actions（`.github/workflows/ci.yml`）在每次 push / PR 到 `main` 时
 ├─ scripts/
 │  ├─ start-all.ps1              # 一键启动（路径自动推导，支持 -Nacos/-LogDir/-Skip* 等）
 │  ├─ health.ps1                 # 自检：9 个健康探针 + 前端 + 网关 401
+│  ├─ bump-web-version.ps1       # 统一 bump 前端 ?v= 版本号（9 个 html + README）
 │  ├─ serve_nocache.py           # no-cache 静态服务器
 │  └─ nacos-vm-setup.sh          # 在 VM 内启动 Nacos（Docker）
 ├─ sql/                          # 建表脚本 + migrate_* 增量脚本
@@ -101,5 +102,7 @@ GitHub Actions（`.github/workflows/ci.yml`）在每次 push / PR 到 `main` 时
   业务异常 400、静态资源不存在 404、上传超限 413、未知异常 500（堆栈只进日志）
 - 登录失败 5 次锁定 10 分钟（`login:fail:{username}`，TTL 600s）
 - 列表接口统一游标分页，索引为 `(create_time, id)` 复合索引
-- 改 `css/`、`js/` 后必须同步 bump 9 个 html 与 `myCloud-web/README.md` 里的 `?v=` 版本号
-- 环境变量：`NACOS_ENABLED` / `NACOS_ADDR` / `SPRING_PROFILES_ACTIVE` / `MYCLOUD_JWT_SECRET` / `MYCLOUD_REDIS_EXE`
+- 改 `css/`、`js/` 后必须同步 bump 9 个 html 与 `myCloud-web/README.md` 里的 `?v=` 版本号：
+  `powershell -File scripts\bump-web-version.ps1`（`-DryRun` 只看不写，`-Version 20261201a` 指定版本）
+- 环境变量：`NACOS_ENABLED` / `NACOS_ADDR` / `SPRING_PROFILES_ACTIVE` / `MYCLOUD_JWT_SECRET` / `MYCLOUD_REDIS_EXE` / `MYSQL_PASSWORD`
+- SQL 日志由 `logging.level.com.fyf.mapper` 控制（默认 debug，生产可调 info）
