@@ -29,5 +29,12 @@ build/
 !**/src/main/**/build/
 !**/src/test/**/build/
 
+### myCloud ###
+# 运行期产物：日志、静态服务访问日志、临时文件
+logs/
+*.log
+*.tmp
+
 ### VS Code ###
 .vscode/
+
