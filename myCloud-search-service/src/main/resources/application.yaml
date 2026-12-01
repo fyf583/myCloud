@@ -1,0 +1,23 @@
+server:
+  port: 8090
+
+spring:
+  application:
+    name: mycloud-search-service
+  # 共享默认配置（含 RabbitMQ 连接参数、mycloud.mq 开关、健康探针等）
+  config:
+    import: optional:classpath:mycloud-defaults.yaml
+  cloud:
+    nacos:
+      # 服务发现与配置中心共用一个地址（gRPC 端口 = 8848 + 1000）
+      server-addr: ${NACOS_ADDR:localhost:8848}
+      discovery:
+        enabled: ${NACOS_ENABLED:false}
+      config:
+        enabled: ${NACOS_ENABLED:false}
+        file-extension: yaml
+  rabbitmq:
+    listener:
+      simple:
+        # 处理失败不要无限重投，交给死信队列
+        default-requeue-rejected: false

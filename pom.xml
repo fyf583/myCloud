@@ -19,6 +19,7 @@
         <module>myCloud-todo-service</module>
         <module>myCloud-file-service</module>
         <module>myCloud-song-service</module>
+        <module>myCloud-search-service</module>
     </modules>
     <packaging>pom</packaging>
 

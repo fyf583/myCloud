@@ -12,7 +12,8 @@ $ProgressPreference = 'SilentlyContinue'
 $failed = 0
 
 Write-Output '--- 服务健康 ---'
-foreach ($port in 8080..8088) {
+# 8080 网关、8081-8088 业务服务、8090 搜索服务
+foreach ($port in (8080..8088 + 8090)) {
     try {
         $body = Invoke-RestMethod "http://127.0.0.1:$port/actuator/health" -TimeoutSec 5
         $status = $body.status

@@ -87,3 +87,10 @@ spring:
             - Path=/song/**
           filters:
             - StripPrefix=0
+        - id: mycloud-search-service
+          # 搜索服务（当前只有 /search/debug/** 联调接口，接 ES 后再补 /search）
+          uri: ${mycloud.route.search:http://localhost:8090}
+          predicates:
+            - Path=/search/**
+          filters:
+            - StripPrefix=0

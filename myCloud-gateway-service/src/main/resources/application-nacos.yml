@@ -22,3 +22,4 @@ mycloud:
     todo: lb://mycloud-todo-service
     file: lb://mycloud-file-service
     song: lb://mycloud-song-service
+    search: lb://mycloud-search-service

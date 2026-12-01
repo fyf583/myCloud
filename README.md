@@ -25,6 +25,7 @@
 | myCloud-album-service | 8086 | 相册（魔数校验 + 静态图片加固） |
 | myCloud-file-service | 8087 | 文件分享 |
 | myCloud-song-service | 8088 | 歌单 |
+| myCloud-search-service | 8090 | 搜索事件消费者（当前内存索引，待接 ES） |
 | myCloud-common | - | 统一返回体、异常、JWT、Redis key、枚举、游标分页 |
 | myCloud-web | 5500 | 前端页面（`?v=` 版本号约定见 `myCloud-web/README.md`） |
 
@@ -65,6 +66,18 @@ powershell -File scripts\start-all.ps1 -Nacos -NacosAddr 192.168.177.128:8848
 
 配置分层、密码轮换、Compose 固化见 [docs/CONFIG.md](docs/CONFIG.md)；Nacos 安装排障见 [docs/NACOS.md](docs/NACOS.md)。
 
+### 搜索事件（MQ，可选）
+
+默认关闭。在 `secrets/local.env` 里设置 `MQ_ENABLED=true` 并配好 `MQ_HOST/MQ_PORT/MQ_USER/MQ_PASS` 后，
+业务写操作会向 RabbitMQ 发事件，由 `mycloud-search-service`（8090）消费：
+
+```powershell
+curl.exe "http://127.0.0.1:8090/search/debug/stats"     # {"note":N}
+curl.exe "http://127.0.0.1:8090/search/debug/events"    # 最近事件
+```
+
+链路细节、事件格式、**接 Elasticsearch 的两种方案**见 [docs/SEARCH.md](docs/SEARCH.md)。
+
 ## 构建与测试
 
 ```powershell
@@ -89,7 +102,8 @@ GitHub Actions（`.github/workflows/ci.yml`）在每次 push / PR 到 `main` 时
 ├─ .github/workflows/ci.yml      # CI：mvn test + package
 ├─ docs/
 │  ├─ NACOS.md                   # Nacos 安装与服务发现排障
-│  └─ CONFIG.md                  # 配置分层 / 密码轮换 / Compose
+│  ├─ CONFIG.md                  # 配置分层 / 密码轮换 / Compose
+│  └─ SEARCH.md                  # 搜索事件链路（MQ）与接 ES 的两种方案
 ├─ infra/
 │  ├─ docker-compose.yml         # MySQL 8 + Redis 7 + Nacos 2.2.3（可选）
 │  ├─ .env.example               # 复制成 .env 使用
@@ -117,6 +131,6 @@ GitHub Actions（`.github/workflows/ci.yml`）在每次 push / PR 到 `main` 时
   `powershell -File scripts\bump-web-version.ps1`（`-DryRun` 只看不写，`-Version 20261201a` 指定版本）
 - MySQL 密码不写进仓库：放本机 `secrets/local.env`（已 gitignore）或设 `MYSQL_PASSWORD`，
   `scripts/start-all.ps1` 会自动读取；也可临时用 `-MysqlPassword '...'` 传入
-- 环境变量：`NACOS_ENABLED` / `NACOS_ADDR` / `SPRING_PROFILES_ACTIVE` / `SPRING_CONFIG_IMPORT` / `MYCLOUD_JWT_SECRET` / `MYCLOUD_REDIS_EXE` / `MYSQL_PASSWORD`
+- 环境变量：`NACOS_ENABLED` / `NACOS_ADDR` / `SPRING_PROFILES_ACTIVE` / `SPRING_CONFIG_IMPORT` / `MYCLOUD_JWT_SECRET` / `MYCLOUD_REDIS_EXE` / `MYSQL_PASSWORD` / `MQ_ENABLED` / `MQ_HOST` / `MQ_PORT` / `MQ_USER` / `MQ_PASS`
 - 配置分层：Nacos（可选）> 环境变量 > `myCloud-common` 的 `mycloud-defaults.yaml` > 代码内置默认值，详见 [docs/CONFIG.md](docs/CONFIG.md)
 - SQL 日志由 `logging.level.com.fyf.mapper` 控制（默认 debug，生产可调 info）

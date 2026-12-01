@@ -44,26 +44,41 @@ if ($RedisPath -and -not $RedisConf) {
     $RedisConf = Join-Path (Split-Path -Parent $RedisPath) 'redis.windows.conf'
 }
 
-# MySQL 密码：仓库里不再保存明文，按「-MysqlPassword > 环境变量 > secrets/local.env」取得后注入子进程
+# 本机密钥：-MysqlPassword 最优先；其余任意 KEY=VALUE 从 secrets/local.env 载入并注入子进程
 if ($MysqlPassword) {
     $env:MYSQL_PASSWORD = $MysqlPassword
     Write-Output 'mysql: password from -MysqlPassword'
-} elseif ($env:MYSQL_PASSWORD) {
-    Write-Output 'mysql: password from env MYSQL_PASSWORD'
-} else {
-    $secretsFile = Join-Path $RepoRoot 'secrets\local.env'
-    if (Test-Path $secretsFile) {
-        foreach ($line in Get-Content -LiteralPath $secretsFile -Encoding UTF8) {
-            if ($line -match '^\s*MYSQL_PASSWORD\s*=\s*(.+?)\s*$') { $env:MYSQL_PASSWORD = $Matches[1] }
+}
+$secretsFile = Join-Path $RepoRoot 'secrets\local.env'
+if (Test-Path $secretsFile) {
+    $loaded = @()
+    foreach ($line in Get-Content -LiteralPath $secretsFile -Encoding UTF8) {
+        if ($line -match '^\s*#') { continue }
+        if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$') {
+            $name = $Matches[1]
+            $value = $Matches[2]
+            # 命令行/环境变量里已有的值优先，不覆盖
+            if (-not [Environment]::GetEnvironmentVariable($name)) {
+                Set-Item -Path "Env:$name" -Value $value
+                $loaded += $name
+            }
         }
-        if ($env:MYSQL_PASSWORD) {
-            Write-Output 'mysql: password from secrets/local.env'
-        } else {
-            Write-Output 'mysql: secrets/local.env 里没有 MYSQL_PASSWORD'
-        }
-    } else {
-        Write-Output 'mysql: 未提供密码（-MysqlPassword / 环境变量 / secrets/local.env），本地模式会连不上库'
     }
+    if ($loaded.Count -gt 0) {
+        Write-Output ("secrets: 从 secrets/local.env 载入 " + ($loaded -join ', '))
+    }
+}
+if ($env:MYSQL_PASSWORD) {
+    Write-Output 'mysql: password 已就绪'
+} else {
+    Write-Output 'mysql: 未提供密码（-MysqlPassword / 环境变量 / secrets/local.env），本地模式会连不上库'
+}
+if ($env:MQ_ENABLED -eq 'true') {
+    $mqHost = if ($env:MQ_HOST) { $env:MQ_HOST } else { 'localhost' }
+    $mqPort = if ($env:MQ_PORT) { $env:MQ_PORT } else { '5672' }
+    Write-Output ("mq: enabled ({0}:{1})" -f $mqHost, $mqPort)
+} else {
+    Write-Output 'mq: disabled（设置 MQ_ENABLED=true 后才会向 RabbitMQ 发搜索事件）'
 }
 
 $mvnCmd = Get-Command mvn.cmd -ErrorAction SilentlyContinue
@@ -143,7 +158,7 @@ if ($SkipWeb) {
 }
 
 # 4. 8 个业务服务
-$services = @('user', 'message', 'note', 'diary', 'todo', 'album', 'file', 'song')
+$services = @('user', 'message', 'note', 'diary', 'todo', 'album', 'file', 'song', 'search')
 foreach ($s in $services) {
     Start-Process -FilePath $mvn -ArgumentList @('-B', '-f', (Join-Path $RepoRoot "myCloud-$s-service\pom.xml"), 'spring-boot:run') `
         -WorkingDirectory $RepoRoot -WindowStyle Hidden `
