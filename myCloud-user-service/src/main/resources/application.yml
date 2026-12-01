@@ -34,3 +34,13 @@ mybatis:
 mycloud:
   jwt:
     secret: ${MYCLOUD_JWT_SECRET:}
+
+# 健康检查：只暴露 health，show-details=never 避免泄露数据源 / Redis 信息
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never

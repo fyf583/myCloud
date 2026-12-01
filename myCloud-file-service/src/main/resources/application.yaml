@@ -35,3 +35,13 @@ mycloud:
     storage-path: ${user.home}/myCloud/uploads/file
     download-prefix: /file/download
     max-file-size: 52428800
+
+# 健康检查：只暴露 health，show-details=never 避免泄露数据源信息
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never

@@ -51,7 +51,9 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
             "/album/file/",
             // 文件下载：浏览器 <a download> 无法携带 token 请求头，
             // 同样用 UUID 文件名保证不可枚举
-            "/file/download/"
+            "/file/download/",
+            // 健康检查探针：K8s / 监控系统不会带 token，只放行 health 这一个端点
+            "/actuator/health"
     );
 
     private final ReactiveStringRedisTemplate redisTemplate;

@@ -38,3 +38,13 @@ mycloud:
     url-prefix: /album/file
     allowed-extensions: jpg,jpeg,png,gif,webp,bmp
     max-file-size: 10485760
+
+# 健康检查：只暴露 health，show-details=never 避免泄露数据源信息
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never

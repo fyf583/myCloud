@@ -23,6 +23,8 @@ public class SecurityConfig {
                         // 登录态由网关统一校验（X-User-Id 透传），服务内不再拦截，
                         // 否则 /user/** 会先被 Spring Security 挡成 403
                         .requestMatchers("/user/**").permitAll()
+                        // 健康检查探针：只暴露 health，且 show-details=never，不含内部信息
+                        .requestMatchers("/actuator/health").permitAll()
                         .anyRequest().authenticated()
                 );
         return http.build();
