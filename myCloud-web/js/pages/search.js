@@ -40,6 +40,9 @@
     file: '/file/'
   };
 
+  /** 与后端 SearchQuery.MAX_OFFSET 保持一致：ES max_result_window = 10000 */
+  const MAX_OFFSET = 10000;
+
   const state = {
     q: '',
     type: '',
@@ -220,7 +223,9 @@
       });
       state.total = data.total || 0;
       state.list = state.list.concat(data.list || []);
-      state.hasMore = state.list.length < state.total;
+      // 下一批的 from = page * size：超过 10000 后端会拒绝，所以这里直接停止翻页
+      state.hasMore = state.list.length < state.total
+        && (state.page + 1) * state.size <= MAX_OFFSET;
       state.page += 1;
       renderResults();
     } catch (e) {
