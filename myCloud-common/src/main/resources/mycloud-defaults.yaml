@@ -50,8 +50,9 @@ management:
       show-details: never
   health:
     rabbit:
-      # 关闭时不让 RabbitMQ 健康项把整体 health 拉成 DOWN
-      enabled: ${MQ_ENABLED:false}
+      # 默认不把 RabbitMQ 接入健康探针：broker 在虚拟机里，VM 关机时不应该让 9+1 个服务全部报 DOWN。
+      # 需要探针真实反映 MQ 时改成 true（或用环境变量 MQ_HEALTH_ENABLED=true 覆盖）
+      enabled: ${MQ_HEALTH_ENABLED:false}
 
 # JWT 密钥：留空则用 myCloud-common 里的内置默认值；
 # 生产环境通过环境变量 MYCLOUD_JWT_SECRET 或 Nacos 覆盖（网关与 user-service 必须一致）
