@@ -42,6 +42,10 @@ public class SearchController {
                 .page(page)
                 .size(size)
                 .build();
+        // ES 的 max_result_window 限制：翻得太深会 400，这里提前给出可读提示
+        if (query.isTooDeep()) {
+            throw new SearchException("搜索结果过深，请使用更精确的关键词");
+        }
         return Result.success(searchIndexer.search(query));
     }
 }

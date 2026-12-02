@@ -159,6 +159,9 @@ docker start es-old
 2. **单节点、无副本**：`yellow` 状态是正常的（副本分片无处分配）。
 3. **回填是全量覆盖式写入**：幂等，但数据量大时应改成 bulk + 分批（当前 25 条无压力）。
 4. **`snippet` 截取是应用层做的**：长文档只返回命中词附近 ~80 字，不是整篇。
+5. **深分页上限 10000**：受 ES `max_result_window` 限制，`from + size > 10000` 时接口返回
+   400「搜索结果过深，请使用更精确的关键词」；前端翻到该上限会自动停止「加载更多」。
+   确实需要更深时改用 `search_after`（游标）而不是 `from/size`。
 
 ## 9. 排障
 
@@ -171,5 +174,6 @@ docker start es-old
 | `PRECONDITION_FAILED` | 队列参数与声明不一致（生产者/消费者必须共用 `MqTopology`） |
 | ES 容器起不来 | 检查是否误挂了旧卷 `es-data`（必须用 `es-data-8`） |
 | VM 内存吃紧 | ES heap 固定 512m；`free -m` 看 available，必要时把 VM 内存再调大 |
+| `/actuator/health` 里没有 db | 正常：search-service 显式关闭了 db 探针（搜索不依赖 MySQL，只有回填用） |
 
 > 已有的 `letter.event.queue*` / `like.event.queue` 是另一个项目的队列，本方案不会读写它们。
