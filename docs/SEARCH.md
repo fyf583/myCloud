@@ -105,7 +105,7 @@ ES_URIS=http://192.168.177.128:9200
 |---|---|
 | 索引名 | `mycloud_search`（所有模块共用一个索引） |
 | 文档 id | `{type}:{bizId}`，例如 `note:4` |
-| 字段 | `type`(keyword) `bizId`(long) `title`(text/standard) `content`(text/standard) `occurredAt`(long) |
+| 字段 | `type`(keyword) `bizId`(long) `title`/`content`(text + **ik_max_word**，查询用 ik_smart) `occurredAt`(long) |
 | 查询 | `multi_match`（`title^2` + `content`，MostFields）+ `term(type)` 过滤 + `from/size` 分页 |
 | 高亮 | 应用层生成（内存/ES 两套实现输出一致），避免 ES highlight API 的版本差异 |
 
@@ -119,6 +119,7 @@ ES_URIS=http://192.168.177.128:9200
 | 安全 | `xpack.security.enabled=false`（**仅本地开发**，生产必须开） |
 | 数据卷 | `es-data-8`（新建）；旧 `es-data`（7.12.1 数据）保留不动 |
 | 旧数据 | `post_index` 8 条已通过 `_reindex from remote` 迁移到新 ES |
+| 分词插件 | **analysis-ik 8.13.4**（`es-plugins` 卷下的 `ik/` 目录），版本必须与 ES 完全一致 |
 
 ```bash
 # 查看状态
@@ -152,8 +153,9 @@ docker start es-old
 
 ## 8. 已知限制
 
-1. **没有中文分词器**：用 `standard`（中文按单字切分），搜「分页」能命中，但相关度不如 IK。
-   接 IK：下载对应版本插件放进 `es-plugins` 卷，然后在 mapping 里把 `analyzer` 改成 `ik_max_word` 并重建索引。
+1. **中文分词已接 IK**：写入用 `ik_max_word`（细粒度）、查询用 `ik_smart`（粗粒度）。实测
+   `游标分页用联合游标更稳定` → `游标/分页/用/联合/游标/更稳/稳定`（standard 是单字）。
+   升级 ES 时必须同步换同版本插件，并**删除索引重建 + 回填**（analyzer 不能在线改）。
 2. **单节点、无副本**：`yellow` 状态是正常的（副本分片无处分配）。
 3. **回填是全量覆盖式写入**：幂等，但数据量大时应改成 bulk + 分批（当前 25 条无压力）。
 4. **`snippet` 截取是应用层做的**：长文档只返回命中词附近 ~80 字，不是整篇。
