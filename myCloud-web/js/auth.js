@@ -730,7 +730,9 @@
           if (input) input.focus();
           return;
         }
-        location.href = pageUrl('search.html') + '?q=' + encodeURIComponent(q);
+        // 注意：pageUrl 会给地址追加 ?t=时间戳，所以 q 必须一起交给它，
+        // 否则会拼成 search.html?t=xxx?q=yyy（两个问号），搜索结果页读不到 q
+        location.href = pageUrl('search.html?q=' + encodeURIComponent(q));
       });
     }
 
