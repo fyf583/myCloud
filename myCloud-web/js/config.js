@@ -33,6 +33,7 @@ window.CONFIG = {
     album: '/album',
     todo: '/todo',
     file: '/file',
-    song: '/song'
+    song: '/song',
+    search: '/search'
   }
 };

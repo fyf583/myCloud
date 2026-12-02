@@ -698,6 +698,10 @@
         '<div class="topbar-notice-slot" id="noticeSlot">' + noticeHTML(announcements) + '</div>' +
       '</div>' +
       nav +
+      '<form class="topbar-search" id="topbarSearch" role="search">' +
+        '<input class="topbar-search-input" id="topbarSearchInput" type="search" ' +
+          'placeholder="搜索全部内容" autocomplete="off" aria-label="搜索全部内容">' +
+      '</form>' +
       '<div class="topbar-right">' +
         '<div class="user-menu" id="userMenu">' +
           '<button class="user-chip" id="userMenuToggle" type="button" aria-haspopup="true" aria-expanded="false">' +
@@ -714,6 +718,21 @@
 
     const btn = document.getElementById('btnLogout');
     if (btn) btn.addEventListener('click', function () { logout(); });
+
+    // 顶栏搜索：回车跳到 search.html?q=xxx（搜索页由 pages/search.js 负责）
+    const searchForm = document.getElementById('topbarSearch');
+    if (searchForm) {
+      searchForm.addEventListener('submit', function (event) {
+        event.preventDefault();
+        const input = document.getElementById('topbarSearchInput');
+        const q = ((input && input.value) || '').trim();
+        if (!q) {
+          if (input) input.focus();
+          return;
+        }
+        location.href = pageUrl('search.html') + '?q=' + encodeURIComponent(q);
+      });
+    }
 
     // 账号菜单：悬浮/键盘聚焦展开，触屏点一下也能开
     const menu = document.getElementById('userMenu');

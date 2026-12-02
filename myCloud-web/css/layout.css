@@ -1239,3 +1239,66 @@ input[type="file"]::file-selector-button:hover {
   color: var(--text-sub);
   font-size: 11px;
 }
+
+/* ---------------- 搜索 ---------------- */
+.topbar-search { display: flex; align-items: center; margin: 0 12px; }
+.topbar-search-input {
+  width: 180px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--text);
+  font-size: 13px;
+  outline: none;
+  transition: width .2s ease, border-color .2s ease;
+}
+.topbar-search-input:focus { width: 240px; border-color: var(--primary); }
+.topbar-search-input::placeholder { color: var(--text-light); }
+
+.search-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }
+.search-filter {
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--text-sub);
+  font-size: 13px;
+  cursor: pointer;
+}
+.search-filter:hover { border-color: var(--primary); color: var(--primary); }
+.search-filter.active { border-color: var(--primary); color: var(--primary); background: #eff6ff; }
+
+.search-summary { margin: 12px 0 4px; color: var(--text-light); font-size: 13px; }
+.search-hit {
+  display: block;
+  padding: 14px 2px;
+  border-bottom: 1px solid var(--border);
+  text-decoration: none;
+  color: inherit;
+}
+.search-hit:last-child { border-bottom: none; }
+.search-hit:hover .search-hit-title { color: var(--primary); }
+.search-hit-head { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-light); }
+.search-hit-title { margin-top: 4px; font-weight: 600; color: var(--text); }
+.search-hit-snippet {
+  margin-top: 4px;
+  color: var(--text-sub);
+  font-size: 13px;
+  line-height: 1.6;
+  word-break: break-word;
+}
+.search-hit-snippet em {
+  font-style: normal;
+  color: #b45309;
+  background: #fef3c7;
+  padding: 0 2px;
+  border-radius: 3px;
+}
+
+@media (max-width: 900px) {
+  .topbar-search { margin: 0 8px; }
+  .topbar-search-input { width: 120px; }
+  .topbar-search-input:focus { width: 160px; }
+}
