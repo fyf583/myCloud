@@ -1277,7 +1277,9 @@ input[type="file"]::file-selector-button:hover {
   border-bottom: 1px solid var(--border);
   text-decoration: none;
   color: inherit;
+  cursor: pointer;
 }
+.search-hit:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 6px; }
 .search-hit:last-child { border-bottom: none; }
 .search-hit:hover .search-hit-title { color: var(--primary); }
 .search-hit-head { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-light); }
@@ -1296,6 +1298,14 @@ input[type="file"]::file-selector-button:hover {
   padding: 0 2px;
   border-radius: 3px;
 }
+.search-hit-more { margin-left: auto; color: var(--text-light); font-size: 12px; }
+.search-hit:hover .search-hit-more { color: var(--primary); }
+
+/* 搜索结果详情弹窗 */
+.detail-meta { color: var(--text-light); font-size: 12px; margin-bottom: 8px; }
+.detail-text { white-space: pre-wrap; word-break: break-word; line-height: 1.7; color: var(--text); }
+.detail-image { display: block; max-width: 100%; max-height: 320px; margin: 8px 0; border-radius: 8px; }
+.detail-actions { margin-top: 14px; text-align: right; }
 
 @media (max-width: 900px) {
   .topbar-search { margin: 0 8px; }

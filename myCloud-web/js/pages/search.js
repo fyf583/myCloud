@@ -5,7 +5,8 @@
  * 说明：
  *  1. snippet 由后端转义并加 <em> 标记，可直接 innerHTML；
  *  2. title 是纯文本，必须 escapeHtml；
- *  3. 结果按模块筛选 + 分页「加载更多」。
+ *  3. 点击结果：note / diary / album / file 有单条查询接口，直接在弹窗里展示详情；
+ *     message / todo / song 没有单条接口，跳到对应模块页。
  */
 (function () {
   if (!Auth.requireLogin()) return;
@@ -31,6 +32,14 @@
   const META = {};
   TYPES.forEach(function (t) { if (t.key) META[t.key] = t; });
 
+  /** 支持 GET /{type}/{id} 单条查询的模块（能弹窗看详情） */
+  const DETAIL_API = {
+    note: '/note/',
+    diary: '/diary/',
+    album: '/album/',
+    file: '/file/'
+  };
+
   const state = {
     q: '',
     type: '',
@@ -46,6 +55,8 @@
   inputEl.value = fromUrl;
   state.q = fromUrl;
 
+  /* ---------------- 渲染 ---------------- */
+
   function renderFilters() {
     filtersEl.innerHTML = TYPES.map(function (t) {
       return '<button class="search-filter' + (state.type === t.key ? ' active' : '') +
@@ -54,15 +65,19 @@
   }
 
   function hitHTML(hit) {
-    const meta = META[hit.type] || { icon: '📄', name: hit.type || '内容', page: 'home.html' };
-    return '<a class="search-hit" href="' + meta.page + '">' +
+    const meta = META[hit.type] || { icon: '📄', name: hit.type || '内容' };
+    const clickable = !!DETAIL_API[hit.type];
+    return '<div class="search-hit" role="button" tabindex="0" data-type="' + hit.type +
+        '" data-id="' + hit.bizId + '"' + (clickable ? '' : ' data-jump="1"') + '>' +
       '<div class="search-hit-head">' +
         '<span class="meta-tag">' + meta.icon + ' ' + UI.escapeHtml(meta.name) + '</span>' +
         '<span>#' + hit.bizId + '</span>' +
+        (clickable ? '<span class="search-hit-more">查看详情 →</span>'
+                   : '<span class="search-hit-more">前往模块 →</span>') +
       '</div>' +
       (hit.title ? '<div class="search-hit-title">' + UI.escapeHtml(hit.title) + '</div>' : '') +
       '<div class="search-hit-snippet">' + (hit.snippet || '') + '</div>' +
-      '</a>';
+      '</div>';
   }
 
   function renderResults() {
@@ -84,6 +99,101 @@
       moreWrap.innerHTML = '';
     }
   }
+
+  /* ---------------- 详情弹窗 ---------------- */
+
+  function formatSize(bytes) {
+    const n0 = Number(bytes || 0);
+    if (!n0) return '0 B';
+    const units = ['B', 'KB', 'MB', 'GB'];
+    let n = n0;
+    let i = 0;
+    while (n >= 1024 && i < units.length - 1) {
+      n /= 1024;
+      i++;
+    }
+    return (Math.round(n * 10) / 10) + ' ' + units[i];
+  }
+
+  function absoluteUrl(url) {
+    if (!url) return '';
+    return /^https?:\/\//i.test(url) ? url : CONFIG.BASE_URL + url;
+  }
+
+  function renderDetail(type, data) {
+    const time = UI.formatTime(data.createTime);
+    const jump = '<p class="detail-actions"><a class="btn btn-ghost btn-sm" href="' +
+      ((META[type] || {}).page || 'home.html') + '">在模块页打开</a></p>';
+
+    if (type === 'note') {
+      return '<div class="detail-meta">' + time + '</div>' +
+        '<div class="detail-text">' + UI.escapeHtml(data.note || '') + '</div>' + jump;
+    }
+    if (type === 'diary') {
+      return '<div class="detail-meta">' + time + '</div>' +
+        '<div class="detail-text">' + UI.escapeHtml(data.diary || '') + '</div>' + jump;
+    }
+    if (type === 'album') {
+      const src = absoluteUrl(data.url);
+      return '<div class="detail-meta">' + UI.escapeHtml(data.photoName || '') +
+          (time ? ' · ' + time : '') + '</div>' +
+        (src ? '<img class="detail-image" src="' + UI.escapeHtml(src) + '" alt="">' : '') +
+        (data.description ? '<div class="detail-text">' + UI.escapeHtml(data.description) + '</div>' : '') +
+        jump;
+    }
+    if (type === 'file') {
+      const href = absoluteUrl(data.url);
+      return '<div class="detail-meta">' + time + '</div>' +
+        '<div class="detail-text">' + UI.escapeHtml(data.fileName || '') +
+          '（' + formatSize(data.size) + '）</div>' +
+        (data.description ? '<div class="detail-text">' + UI.escapeHtml(data.description) + '</div>' : '') +
+        (href ? '<p class="detail-actions"><a class="btn btn-primary btn-sm" href="' +
+          UI.escapeHtml(href) + '">下载文件</a></p>' : '') + jump;
+    }
+    return '<pre class="detail-text">' + UI.escapeHtml(JSON.stringify(data, null, 2)) + '</pre>';
+  }
+
+  async function openDetail(type, id) {
+    const body = document.createElement('div');
+    body.innerHTML = '<div class="empty"><span class="spinner"></span>加载中…</div>';
+    UI.modal({
+      title: ((META[type] || {}).name || type) + ' #' + id,
+      body: body,
+      okText: '关闭',
+      showCancel: false
+    });
+    try {
+      const data = await Http.get(DETAIL_API[type] + id);
+      body.innerHTML = renderDetail(type, data || {});
+    } catch (e) {
+      body.innerHTML = '<div class="empty">加载失败：' + UI.escapeHtml(String(e.message || e)) + '</div>';
+    }
+  }
+
+  /* ---------------- 交互 ---------------- */
+
+  function onHitActivate(el) {
+    const type = el.getAttribute('data-type');
+    const id = el.getAttribute('data-id');
+    if (el.getAttribute('data-jump') === '1' || !DETAIL_API[type]) {
+      location.href = ((META[type] || {}).page || 'home.html');
+      return;
+    }
+    openDetail(type, id);
+  }
+
+  resultEl.addEventListener('click', function (event) {
+    const el = event.target.closest('.search-hit');
+    if (el) onHitActivate(el);
+  });
+
+  resultEl.addEventListener('keydown', function (event) {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const el = event.target.closest('.search-hit');
+    if (!el) return;
+    event.preventDefault();
+    onHitActivate(el);
+  });
 
   async function search(reset) {
     const keyword = (inputEl.value || '').trim();
