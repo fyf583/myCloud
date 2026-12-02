@@ -1,44 +1,48 @@
-# myCloud · 搜索链路（S3.1：MQ 部分）
+# myCloud · 搜索链路（S3）
 
-> 当前只实现了「业务服务 → RabbitMQ → search-service」这条链路，**还没有接 Elasticsearch**。
-> 索引实现是一个内存缓冲（`InMemorySearchIndexer`），用来先跑通链路并观察事件；
-> 接 ES 时只需新增一个 `SearchIndexer` 实现，业务侧与消费者代码都不用改。
+> 状态：**已接入 Elasticsearch 8.13.4**（2026-12-02）。消息走 RabbitMQ，索引写入/查询走 ES；
+> `ES_ENABLED=false` 时自动降级为内存索引，业务与消费者代码不变。
 
 ## 1. 链路
 
 ```
-note-service（其他服务后续接入）
-   │  写操作成功后发事件（有事务则 afterCommit）
+业务服务（note / diary / message / album / song / todo）
+   │  写库成功后发事件（有事务则 afterCommit；失败只 WARN，不影响业务）
    ▼
 RabbitMQ  exchange: mycloud.search (topic)
    ├── queue: mycloud.search.queue      ← 消费成功即 ack
    └── 失败 → mycloud.search.dlx → queue: mycloud.search.queue.dlq
    ▼
 mycloud-search-service:8090
-   └── SearchEventConsumer → SearchIndexer（当前：InMemorySearchIndexer）
+   ├── SearchEventConsumer
+   ├── ElasticsearchIndexer  → ES 索引 mycloud_search（ES_ENABLED=true）
+   └── InMemorySearchIndexer → 内存（ES_ENABLED=false 或缺省）
 ```
 
 路由键：`{索引名}.{操作}`，例如 `note.upsert`、`note.delete`；绑定用 `#` 全收。
 
 ## 2. 开关与配置
 
-事件发布**默认关闭**，关闭时不会向 broker 建立任何连接。
-
 | 变量 | 默认 | 说明 |
 |---|---|---|
 | `MQ_ENABLED` | `false` | `true` 才发事件 / 启动消费者 / 声明队列 |
-| `MQ_HOST` | `localhost` | broker 地址 |
-| `MQ_PORT` | `5672` | |
+| `MQ_HOST` / `MQ_PORT` | `localhost` / `5672` | broker 地址 |
 | `MQ_USER` / `MQ_PASS` | `guest` / `guest` | |
+| `ES_ENABLED` | `false` | `true` 写 Elasticsearch；`false` 走内存索引 |
+| `ES_URIS` | `http://localhost:9200` | ES 地址（当前 VM：`http://192.168.177.128:9200`） |
+| `MQ_HEALTH_ENABLED` | `false` | 是否把 RabbitMQ 纳入 `/actuator/health` |
 
-这些变量放在仓库根目录的 `secrets/local.env`（已 gitignore），`scripts/start-all.ps1` 启动时自动载入并注入所有子进程：
+这些都放在仓库根目录 `secrets/local.env`（已 gitignore），`scripts/start-all.ps1` 启动时自动载入并注入所有子进程：
 
 ```ini
+MYSQL_PASSWORD=***
 MQ_ENABLED=true
 MQ_HOST=192.168.177.128
 MQ_PORT=5672
 MQ_USER=root
-MQ_PASS=123456
+MQ_PASS=***
+ES_ENABLED=true
+ES_URIS=http://192.168.177.128:9200
 ```
 
 ## 3. 事件格式
@@ -48,68 +52,122 @@ MQ_PASS=123456
   "index": "note",
   "op": "UPSERT",            // UPSERT | DELETE
   "id": 8,
-  "payload": { "content": "S3 mq pipeline check" },
+  "payload": { "content": "S3 mq pipeline check", "title": "可选标题" },
   "occurredAt": 1796138636000
 }
 ```
 
-- `payload` 只带非空字段：新建带 `content`+`typeId`，修改带 `content`，分组变更带 `typeId`，删除时为空
-- 消费者按 `(index, id)` 幂等处理，重复投递不会产生重复数据
+- `payload` 只带**变更过的字段**：消费者写入前会先读旧文档合并，所以「只改分组」不会把正文清空
+- 消费者按 `(index, id)` 幂等：文档 id 固定为 `type:bizId`，重复投递不会产生重复数据
+- 各服务 payload 约定：
+  | 模块 | title | content |
+  |---|---|---|
+  | note / diary / message / todo | — | 正文 |
+  | album | `photo_name` | `description` |
+  | file | `file_name` | `description` |
+  | song | `song_name` | `singer`（方便按歌手搜） |
 
-## 4. 联调接口（不含真正的搜索）
+## 4. 接口
 
 | 接口 | 说明 |
 |---|---|
-| `GET /search/debug/events?limit=20` | 最近收到的事件，新的在前 |
+| `GET /search?q=&type=&page=&size=` | **真正的搜索**（`q` 必填，`type` 可空，`size` 上限 20） |
+| `POST /search/admin/reindex` | 全量回填（也支持 GET，方便浏览器触发） |
+| `GET /search/debug/events?limit=20` | 最近收到的事件（新的在前） |
 | `GET /search/debug/stats` | 各索引累计处理条数 |
 
-经网关访问：`http://127.0.0.1:8080/search/debug/stats`（需要 token）；
-直连服务：`http://127.0.0.1:8090/search/debug/stats`。
+返回示例：
 
-> 真正的 `GET /search?q=&type=&page=` 等接好 ES 后再加，届时才需要改前端。
+```json
+{
+  "code": 200,
+  "data": {
+    "total": 1,
+    "page": 1,
+    "size": 10,
+    "list": [{
+      "type": "note",
+      "bizId": 4,
+      "title": null,
+      "snippet": "游标<em>分页</em>用 (create_time, id) 做联合游标，比 offset <em>分页</em>更稳定…",
+      "score": 5.177
+    }]
+  }
+}
+```
 
-## 5. 已验证行为（2026-12-01）
+- `snippet` 已在后端做过 HTML 转义再包 `<em>`，前端可直接 `innerHTML`（笔记里写 `<script>` 只会显示成文字）
+- 经网关访问：`http://127.0.0.1:8080/search?q=分页`（需要 token）；直连：`http://127.0.0.1:8090/search?q=分页`
+
+## 5. 索引设计
+
+| 项 | 值 |
+|---|---|
+| 索引名 | `mycloud_search`（所有模块共用一个索引） |
+| 文档 id | `{type}:{bizId}`，例如 `note:4` |
+| 字段 | `type`(keyword) `bizId`(long) `title`(text/standard) `content`(text/standard) `occurredAt`(long) |
+| 查询 | `multi_match`（`title^2` + `content`，MostFields）+ `term(type)` 过滤 + `from/size` 分页 |
+| 高亮 | 应用层生成（内存/ES 两套实现输出一致），避免 ES highlight API 的版本差异 |
+
+## 6. Elasticsearch 运维（VM 192.168.177.128）
+
+| 项 | 值 |
+|---|---|
+| 版本 | **8.13.4**（2026-12-02 从 7.12.1 升级） |
+| 容器 | `es`，`--restart unless-stopped`，端口 `9200/9300` |
+| heap | `-Xms512m -Xmx512m`（VM 内存已从 4G 扩到 6G） |
+| 安全 | `xpack.security.enabled=false`（**仅本地开发**，生产必须开） |
+| 数据卷 | `es-data-8`（新建）；旧 `es-data`（7.12.1 数据）保留不动 |
+| 旧数据 | `post_index` 8 条已通过 `_reindex from remote` 迁移到新 ES |
+
+```bash
+# 查看状态
+docker ps | grep es
+curl -s localhost:9200
+curl -s localhost:9200/_cat/indices?v
+
+# 手动启停
+docker start es
+docker stop es
+
+# 旧版本容器（7.12.1，仅用于回看旧数据，端口 9201）
+docker start es-old
+```
+
+> 为什么不能直接复用旧数据卷：ES 8 无法打开 7.x 的数据目录（Lucene/索引格式都变了），
+> 直接挂载会启动失败。升级必须走 `_reindex from remote` 或「7.12 → 7.17 → 8.x 快照恢复」。
+
+## 7. 已验证行为（2026-12-02）
 
 | 场景 | 结果 |
 |---|---|
-| 新建笔记 | 消费者收到 `note/UPSERT`，`payload.content` 正确，stats `note=1` |
-| 修改笔记 | 同一 id 收到新的 `note/UPSERT`，内容为新值 |
-| 删除笔记 | 收到 `note/DELETE` |
-| 消费完队列 | `mycloud.search.queue` 消息数回到 0 |
-| 声明拓扑 | broker 上出现 `mycloud.search.queue`、`mycloud.search.queue.dlq` |
-| 单测 | 发布器（关闭不发/路由键正确/异常不外抛）、内存索引器（顺序/计数/非法事件） |
+| ES 升级 | 7.12.1 → 8.13.4，`_cluster/health` = `green` |
+| 旧数据迁移 | `post_index` `created: 8, failures: []` |
+| 历史回填 | `POST /search/admin/reindex` → note 3 / diary 2 / message 5 / album 1 / file 1 / song 5 / todo 8（共 25 条） |
+| 搜索命中 | `q=分页` → `note:4`，snippet 含两处 `<em>分页</em>`，`total=1` |
+| MQ UPSERT | 投递 `note.upsert` → 日志收到事件 → ES `_count` 25→26 → 搜索命中 |
+| MQ DELETE | 投递 `note.delete` → `_count` 26→25，文档 404 |
+| 消费者在线 | `/api/queues/%2F/mycloud.search.queue` 的 `consumer_details[0].active=true` |
+| 单测 | search-service 19 个（ES 索引器 7 / 内存 7 / 片段 5），common 21 个 |
 
-> 已有的 `letter.event.queue*` 是另一个项目的队列，本方案不会读写它们。
+## 8. 已知限制
 
-## 6. 接 Elasticsearch 的两个选择
+1. **没有中文分词器**：用 `standard`（中文按单字切分），搜「分页」能命中，但相关度不如 IK。
+   接 IK：下载对应版本插件放进 `es-plugins` 卷，然后在 mapping 里把 `analyzer` 改成 `ik_max_word` 并重建索引。
+2. **单节点、无副本**：`yellow` 状态是正常的（副本分片无处分配）。
+3. **回填是全量覆盖式写入**：幂等，但数据量大时应改成 bulk + 分批（当前 25 条无压力）。
+4. **`snippet` 截取是应用层做的**：长文档只返回命中词附近 ~80 字，不是整篇。
 
-唯一的接缝是 `SearchIndexer` 接口（`apply / recent / stats`）。
-
-### 6.1 沿用 7.x（改动最小）
-
-- 容器：复用现有 `es` 容器，镜像可升到 7.17.x（修复 7.12.1 的 Log4Shell，数据卷 `es-data` 可原地升级）
-- 客户端：`org.elasticsearch.client:elasticsearch-rest-client:7.17.x`（**不要**用 spring-data-elasticsearch 5.x，它只支持 ES 8）
-- 新增 `ElasticsearchIndexer implements SearchIndexer`，写 `_doc/{id}` 与 `_delete_by_query`
-
-### 6.2 上 8.x（与 Spring Boot 3.2 原生对齐）
-
-- 新建 ES 8.13 容器（不动旧容器），使用 `spring-boot-starter-data-elasticsearch`（Boot 3.2 自带 5.2.x，支持 ES 8）
-- 新增 `ElasticElasticsearchIndexer`，把 `InMemorySearchIndexer` 改成 `@ConditionalOnMissingBean` 兜底
-- 注意 VM 内存：3.7G 下同时跑 Nacos+MySQL+Redis+RabbitMQ+ES 会吃紧，建议扩到 6G 或把 ES 堆降到 512m
-
-### 6.3 接 ES 之后还要做的事
-
-1. `GET /search?q=&type=&page=` + 中文分词（IK）
-2. 历史数据回填（一次性把库里已有数据灌进索引）
-3. 前端搜索框与结果页（改 css/js 后记得 `scripts/bump-web-version.ps1`）
-4. 其他服务（diary / message / album / song）按同样模式发事件
-
-## 7. 排障
+## 9. 排障
 
 | 现象 | 原因 / 解决 |
 |---|---|
-| 启动日志没有 MQ 连接 | `MQ_ENABLED` 不是 `true`（检查 secrets/local.env 是否被载入） |
-| `publisher confirm` 告警但接口 200 | 符合设计：发布失败只记 WARN，不影响业务 |
-| 消费者一直没反应 | 确认 `mycloud.search.queue` 在 broker 上存在、消费者日志有 `Created new connection` |
-| 消息进 DLQ | 事件 JSON 解析失败或缺 `index`/`op`，看 search-service 的 ERROR 日志 |
-| 服务启动报多个 Queue bean | 拓扑里注入 Queue/Exchange 必须用 `@Qualifier`（两个 Queue 类型 bean） |
+| 启动日志没有 MQ 连接 | `MQ_ENABLED` 不是 `true`（检查 `secrets/local.env` 是否被载入） |
+| 搜不到任何东西 | 先 `POST /search/admin/reindex`；再看 `ES_ENABLED` 与 `ES_URIS` |
+| `mycloud_search` 不存在 | 查看 search-service 启动日志「已创建 Elasticsearch 索引」；ES 不可用时只 WARN 不阻止启动 |
+| 消息进 DLQ | 事件 JSON 解析失败、缺 `index`/`op`，或 ES 写入失败；看 search-service 的 ERROR 日志 |
+| `PRECONDITION_FAILED` | 队列参数与声明不一致（生产者/消费者必须共用 `MqTopology`） |
+| ES 容器起不来 | 检查是否误挂了旧卷 `es-data`（必须用 `es-data-8`） |
+| VM 内存吃紧 | ES heap 固定 512m；`free -m` 看 available，必要时把 VM 内存再调大 |
+
+> 已有的 `letter.event.queue*` / `like.event.queue` 是另一个项目的队列，本方案不会读写它们。
