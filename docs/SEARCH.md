@@ -32,6 +32,7 @@ mycloud-search-service:8090
 | `ES_URIS` | `http://localhost:9200` | ES 地址（当前 VM：`http://192.168.177.128:9200`） |
 | `MQ_HEALTH_ENABLED` | `false` | 是否把 RabbitMQ 纳入 `/actuator/health` |
 | `MYCLOUD_MQ_ASYNC` | `true` | 异步发送事件；broker 挂掉时写接口不再等连接超时（实测 3s → 0.27s） |
+| `REINDEX_ON_STARTUP` | `true` | search-service 启动后自动全量回填（补 MQ 丢事件，几十条 <1 秒） |
 
 这些都放在仓库根目录 `secrets/local.env`（已 gitignore），`scripts/start-all.ps1` 启动时自动载入并注入所有子进程：
 
@@ -157,6 +158,8 @@ docker start es-old
 | **ES 停掉时探针** | `/actuator/health/elasticsearch` → **503 DOWN**；ES 恢复后自动回 UP |
 | **毒消息** | 投递 `this-is-not-json` → 进 DLQ（`messages:1`）→ 手动重放 → 又回 DLQ（证明不能自动重放） |
 | **批量回填** | 25 条走 `_bulk`，耗时 **753ms**（改造前逐条 25 次 HTTP） |
+| **启动自动回填** | search-service 启动 1 秒后日志：`启动自动回填完成：{album=1, diary=2, file=1, message=5, note=3, song=5, todo=8}` |
+| **ES 不可用时** | `GET /search` → **HTTP 503** `{"code":503,"msg":"搜索服务暂不可用，请稍后重试"}`；ES 恢复后自动回到 200 |
 
 ## 8. 已知限制
 
@@ -175,7 +178,8 @@ docker start es-old
 | 现象 | 原因 / 解决 |
 |---|---|
 | 启动日志没有 MQ 连接 | `MQ_ENABLED` 不是 `true`（检查 `secrets/local.env` 是否被载入） |
-| 搜不到任何东西 | 先 `POST /search/admin/reindex`；再看 `ES_ENABLED` 与 `ES_URIS` |
+| 搜不到任何东西 | 先看 search-service 启动日志有没有「启动自动回填完成」；没有就手动 `POST /search/admin/reindex` |
+| 搜索页提示「搜索服务暂不可用」 | ES 挂了（`/actuator/health/elasticsearch` = DOWN）；`docker start es` 后即恢复 |
 | `mycloud_search` 不存在 | 查看 search-service 启动日志「已创建 Elasticsearch 索引」；ES 不可用时只 WARN 不阻止启动 |
 | 消息进 DLQ | 事件 JSON 解析失败、缺 `index`/`op`，或 ES 写入失败；看 search-service 的 ERROR 日志 |
 | `PRECONDITION_FAILED` | 队列参数与声明不一致（生产者/消费者必须共用 `MqTopology`） |

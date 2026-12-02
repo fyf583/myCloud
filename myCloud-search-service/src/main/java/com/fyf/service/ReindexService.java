@@ -5,6 +5,9 @@ import com.fyf.event.SearchOp;
 import com.fyf.index.SearchIndexer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -16,6 +19,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * 历史数据回填：把业务库里已有的数据灌进索引。
@@ -41,9 +45,39 @@ public class ReindexService {
     private final JdbcTemplate jdbcTemplate;
     private final SearchIndexer searchIndexer;
 
+    /** 启动时是否自动对账（默认开；设为 false 可关闭） */
+    @Value("${mycloud.search.reindex-on-startup:true}")
+    private boolean reindexOnStartup;
+
     public ReindexService(JdbcTemplate jdbcTemplate, SearchIndexer searchIndexer) {
         this.jdbcTemplate = jdbcTemplate;
         this.searchIndexer = searchIndexer;
+    }
+
+    /**
+     * 启动完成后自动对账：把库里的有效数据重灌一遍索引。
+     * <p>
+     * 为什么需要：MQ 事件是「丢失即丢失」（异步发送、失败只 WARN），
+     * broker 或 ES 短暂不可用就会让索引与数据库不一致，表现为「新建的东西搜不到」。
+     * 每次启动重灌一遍成本极低（几十条 &lt;1 秒），可以把不一致的窗口缩到「本次运行期间」。
+     * <p>
+     * 异步执行，不阻塞服务对外可用；失败只 WARN，不影响启动。
+     */
+    @EventListener(ApplicationReadyEvent.class)
+    public void reindexOnStartupIfEnabled() {
+        if (!reindexOnStartup) {
+            log.info("启动自动回填已关闭（mycloud.search.reindex-on-startup=false）");
+            return;
+        }
+        CompletableFuture.runAsync(() -> {
+            try {
+                Map<String, Integer> result = reindexAll();
+                log.info("启动自动回填完成：{}", result);
+            } catch (Exception e) {
+                log.warn("启动自动回填失败（不影响服务启动，可稍后手动 POST /search/admin/reindex）：{}",
+                        e.getMessage());
+            }
+        });
     }
 
     /** 全量回填，返回各模块写入条数 */

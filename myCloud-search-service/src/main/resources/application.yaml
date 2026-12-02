@@ -32,6 +32,9 @@ mycloud:
   search:
     es-enabled: ${ES_ENABLED:false}
     index-name: mycloud_search
+    # 启动完成后自动把库里有效数据重灌一遍索引（幂等，几十条 <1 秒）
+    # 用途：补上 MQ 丢事件导致的「新建的东西搜不到」，设为 false 可关闭
+    reindex-on-startup: ${REINDEX_ON_STARTUP:true}
 
 management:
   endpoint:
