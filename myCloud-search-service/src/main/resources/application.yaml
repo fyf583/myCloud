@@ -21,3 +21,14 @@ spring:
       simple:
         # 处理失败不要无限重投，交给死信队列
         default-requeue-rejected: false
+  elasticsearch:
+    # 只有 mycloud.search.es-enabled=true 时才会真正建立连接；false 时完全不碰这里
+    uris: ${ES_URIS:http://localhost:9200}
+    connection-timeout: 3s
+    socket-timeout: 6s
+
+# 搜索索引实现开关：false=内存（默认，无需 ES）；true=写 Elasticsearch
+mycloud:
+  search:
+    es-enabled: ${ES_ENABLED:false}
+    index-name: mycloud_search

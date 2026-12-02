@@ -20,10 +20,27 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
-        <!-- 搜索事件消费者：目前只落内存缓冲，接 ES 时新增一个 SearchIndexer 实现即可 -->
+        <!-- 搜索事件消费者：mycloud.search.es-enabled=false 时落内存，true 时写 Elasticsearch -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-amqp</artifactId>
+        </dependency>
+        <!-- Elasticsearch：版本由 Spring Boot 3.2 BOM 决定（spring-data-elasticsearch 5.2 / 客户端 8.10，
+             对 ES 8.13 服务端向后兼容）。只在 es-enabled=true 时才会真正建连 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-elasticsearch</artifactId>
+        </dependency>
+        <!-- 历史数据回填：用 JdbcTemplate 只读业务库（与各业务服务同一个 my_cloud 库），
+             不引 MyBatis，也不需要 Mapper -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-jdbc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <scope>runtime</scope>
         </dependency>
         <dependency>
             <groupId>com.fyf</groupId>
