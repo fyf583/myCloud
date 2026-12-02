@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -61,6 +62,7 @@ public class ReindexService {
 
     private int reindex(String type, String sql) {
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql);
+        List<SearchEvent> events = new ArrayList<>(rows.size());
         for (Map<String, Object> row : rows) {
             Map<String, Object> payload = new HashMap<>();
             Object title = row.get("title");
@@ -71,7 +73,7 @@ public class ReindexService {
             if (content != null) {
                 payload.put("content", String.valueOf(content));
             }
-            searchIndexer.apply(SearchEvent.builder()
+            events.add(SearchEvent.builder()
                     .index(type)
                     .op(SearchOp.UPSERT)
                     .id(((Number) row.get("id")).longValue())
@@ -79,6 +81,8 @@ public class ReindexService {
                     .occurredAt(toEpochMillis(row.get("create_time")))
                     .build());
         }
+        // 一次性批量写入（ES 实现走 _bulk，避免 N 次 HTTP 往返）
+        searchIndexer.applyBatch(events);
         return rows.size();
     }
 

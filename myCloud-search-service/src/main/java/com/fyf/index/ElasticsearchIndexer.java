@@ -15,8 +15,11 @@ import org.springframework.data.elasticsearch.client.elc.NativeQuery;
 import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
 import org.springframework.data.elasticsearch.core.IndexOperations;
 import org.springframework.data.elasticsearch.core.SearchHits;
+import org.springframework.data.elasticsearch.core.query.IndexQuery;
+import org.springframework.data.elasticsearch.core.query.IndexQueryBuilder;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -142,6 +145,47 @@ public class ElasticsearchIndexer implements SearchIndexer {
         Map<String, Integer> result = new TreeMap<>();
         counters.forEach((index, counter) -> result.put(index, counter.get()));
         return result;
+    }
+
+    @Override
+    public void applyBatch(List<SearchEvent> events) {
+        if (events == null || events.isEmpty()) {
+            return;
+        }
+        List<IndexQuery> upserts = new ArrayList<>(events.size());
+        for (SearchEvent event : events) {
+            if (event.getOp() == SearchOp.DELETE) {
+                deleteQuietly(SearchDocument.docId(event.getIndex(), event.getId()));
+            } else {
+                upserts.add(new IndexQueryBuilder()
+                        .withId(SearchDocument.docId(event.getIndex(), event.getId()))
+                        .withObject(toDocument(event))
+                        .build());
+            }
+        }
+        if (!upserts.isEmpty()) {
+            try {
+                operations.bulkIndex(upserts, SearchDocument.class);
+            } catch (Exception e) {
+                throw new IllegalStateException("批量写入 Elasticsearch 失败（" + upserts.size() + " 条）", e);
+            }
+        }
+        events.forEach(this::record);
+    }
+
+    /** 批量写入用在回填场景：每条都是完整数据，不需要先读旧文档合并 */
+    private SearchDocument toDocument(SearchEvent event) {
+        Map<String, Object> payload = event.getPayload() == null ? Map.of() : event.getPayload();
+        Object title = payload.get("title");
+        Object content = payload.get("content");
+        return SearchDocument.builder()
+                .id(SearchDocument.docId(event.getIndex(), event.getId()))
+                .type(event.getIndex())
+                .bizId(event.getId())
+                .title(title == null ? null : String.valueOf(title))
+                .content(content == null ? null : String.valueOf(content))
+                .occurredAt(event.getOccurredAt() > 0 ? event.getOccurredAt() : System.currentTimeMillis())
+                .build();
     }
 
     @Override

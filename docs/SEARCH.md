@@ -31,6 +31,7 @@ mycloud-search-service:8090
 | `ES_ENABLED` | `false` | `true` 写 Elasticsearch；`false` 走内存索引 |
 | `ES_URIS` | `http://localhost:9200` | ES 地址（当前 VM：`http://192.168.177.128:9200`） |
 | `MQ_HEALTH_ENABLED` | `false` | 是否把 RabbitMQ 纳入 `/actuator/health` |
+| `MYCLOUD_MQ_ASYNC` | `true` | 异步发送事件；broker 挂掉时写接口不再等连接超时（实测 3s → 0.27s） |
 
 这些都放在仓库根目录 `secrets/local.env`（已 gitignore），`scripts/start-all.ps1` 启动时自动载入并注入所有子进程：
 
@@ -72,7 +73,9 @@ ES_URIS=http://192.168.177.128:9200
 | 接口 | 说明 |
 |---|---|
 | `GET /search?q=&type=&page=&size=` | **真正的搜索**（`q` 必填，`type` 可空，`size` 上限 20） |
-| `POST /search/admin/reindex` | 全量回填（也支持 GET，方便浏览器触发） |
+| `GET /search/admin/reindex` | 全量回填（`_bulk` 分批写入） |
+| `GET /search/admin/dlq` | 死信队列积压条数 |
+| `POST /search/admin/dlq/replay?max=10` | 手动重放死信（最多 100 条） |
 | `GET /search/debug/events?limit=20` | 最近收到的事件（新的在前） |
 | `GET /search/debug/stats` | 各索引累计处理条数 |
 
@@ -149,7 +152,11 @@ docker start es-old
 | MQ UPSERT | 投递 `note.upsert` → 日志收到事件 → ES `_count` 25→26 → 搜索命中 |
 | MQ DELETE | 投递 `note.delete` → `_count` 26→25，文档 404 |
 | 消费者在线 | `/api/queues/%2F/mycloud.search.queue` 的 `consumer_details[0].active=true` |
-| 单测 | search-service 19 个（ES 索引器 7 / 内存 7 / 片段 5），common 21 个 |
+| 单测 | search-service 22 个（ES 索引器 7 / 内存 7 / 片段 5 / 查询参数 3），common 22 个 |
+| **MQ 完全停掉时写接口** | `POST /note` **270ms**（异步发送，事件丢弃但不阻塞；改造前约 3000ms） |
+| **ES 停掉时探针** | `/actuator/health/elasticsearch` → **503 DOWN**；ES 恢复后自动回 UP |
+| **毒消息** | 投递 `this-is-not-json` → 进 DLQ（`messages:1`）→ 手动重放 → 又回 DLQ（证明不能自动重放） |
+| **批量回填** | 25 条走 `_bulk`，耗时 **753ms**（改造前逐条 25 次 HTTP） |
 
 ## 8. 已知限制
 
@@ -175,5 +182,7 @@ docker start es-old
 | ES 容器起不来 | 检查是否误挂了旧卷 `es-data`（必须用 `es-data-8`） |
 | VM 内存吃紧 | ES heap 固定 512m；`free -m` 看 available，必要时把 VM 内存再调大 |
 | `/actuator/health` 里没有 db | 正常：search-service 显式关闭了 db 探针（搜索不依赖 MySQL，只有回填用） |
+| 想单独看 ES 状态 | `GET /actuator/health/elasticsearch`（UP/DOWN）；ES 挂掉时整体 health 返回 503 |
+| 死信堆积 | `GET /search/admin/dlq` 看条数；确认 ES 恢复后 `POST /search/admin/dlq/replay?max=50` 重放 |
 
 > 已有的 `letter.event.queue*` / `like.event.queue` 是另一个项目的队列，本方案不会读写它们。

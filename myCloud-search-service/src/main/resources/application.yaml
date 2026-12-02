@@ -34,6 +34,10 @@ mycloud:
     index-name: mycloud_search
 
 management:
+  endpoint:
+    health:
+      # 允许访问 /actuator/health/{component}（只显示各组件状态，不显示 details）
+      show-components: always
   health:
     # 本服务虽然为了回填引入了 JDBC，但搜索本身不依赖数据库：
     # MySQL 停掉时不应该让 /actuator/health 变成 DOWN（回填失败会自己报错）

@@ -30,4 +30,15 @@ public interface SearchIndexer {
 
     /** 分页查询（内存实现按包含匹配，ES 实现用 multi_match） */
     SearchPage search(SearchQuery query);
+
+    /**
+     * 批量写入。默认逐条调用 {@link #apply}；
+     * ES 实现会用它做 {@code _bulk}，把回填的 N 次 HTTP 往返压成 1 次。
+     */
+    default void applyBatch(List<SearchEvent> events) {
+        if (events == null) {
+            return;
+        }
+        events.forEach(this::apply);
+    }
 }
