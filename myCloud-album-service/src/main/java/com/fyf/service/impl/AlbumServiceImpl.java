@@ -6,6 +6,7 @@ import com.fyf.dto.AlbumUploadDTO;
 import com.fyf.dto.CursorPage;
 import com.fyf.entity.Album;
 import com.fyf.enums.AlbumStatusEnum;
+import com.fyf.event.SearchEventPublisher;
 import com.fyf.exception.AlbumException;
 import com.fyf.mapper.AlbumMapper;
 import com.fyf.result.CursorPageResult;
@@ -44,6 +45,12 @@ public class AlbumServiceImpl implements AlbumService {
 
     @Resource
     private AlbumStorageProperties storageProperties;
+
+    @Resource
+    private SearchEventPublisher searchEventPublisher;
+
+    /** 搜索事件里的索引名 */
+    private static final String EVENT_INDEX = "album";
 
     /** 启动时确保存储目录存在，方便排查“上传失败”类问题 */
     @PostConstruct
@@ -139,6 +146,7 @@ public class AlbumServiceImpl implements AlbumService {
         }
 
         log.info("上传照片 {}（{} 字节）", storedName, file.getSize());
+        publishUpsert(album.getId(), album.getPhotoName(), album.getDescription());
         return new AlbumUploadDTO(album.getUrl());
     }
 
@@ -160,6 +168,22 @@ public class AlbumServiceImpl implements AlbumService {
         }
 
         deleteStoredFile(photo.getUrl());
+        searchEventPublisher.delete(EVENT_INDEX, photoId);
+    }
+
+    /** 发搜索事件：标题=照片名，正文=描述 */
+    private void publishUpsert(Long photoId, String photoName, String description) {
+        if (photoId == null) {
+            return;
+        }
+        java.util.Map<String, Object> payload = new java.util.HashMap<>();
+        if (photoName != null && !photoName.isBlank()) {
+            payload.put("title", photoName);
+        }
+        if (description != null && !description.isBlank()) {
+            payload.put("content", description);
+        }
+        searchEventPublisher.upsert(EVENT_INDEX, photoId, payload);
     }
 
     /** pageSize 兜底：空/非正数/超上限都按 20 处理 */

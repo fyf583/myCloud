@@ -12,7 +12,7 @@
         order by create_time desc,id desc
         limit #{pageSize}
     </select>
-    <insert id="insertMessage">
+    <insert id="insertMessage" useGeneratedKeys="true" keyProperty="id">
         insert into message
         <trim prefix="(" suffix=")" suffixOverrides=",">
             <if test="message!=null">message,</if>

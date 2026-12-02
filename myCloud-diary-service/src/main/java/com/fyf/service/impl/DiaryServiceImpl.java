@@ -4,6 +4,7 @@ import com.fyf.dto.CursorPage;
 import com.fyf.dto.DiaryDTO;
 import com.fyf.entity.Diary;
 import com.fyf.enums.DiaryStatusEnum;
+import com.fyf.event.SearchEventPublisher;
 import com.fyf.exception.DiaryException;
 import com.fyf.mapper.DiaryMapper;
 import com.fyf.result.CursorPageResult;
@@ -19,8 +20,14 @@ public class DiaryServiceImpl implements DiaryService {
     /** 每页最大条数 */
     private static final int MAX_PAGE_SIZE = 20;
 
+    /** 搜索事件里的索引名 */
+    private static final String EVENT_INDEX = "diary";
+
     @Resource
     private DiaryMapper diaryMapper;
+
+    @Resource
+    private SearchEventPublisher searchEventPublisher;
 
     /**
      * 日记列表：游标分页（create_time desc, id desc）
@@ -77,6 +84,7 @@ public class DiaryServiceImpl implements DiaryService {
         if (diaryMapper.insertDiary(diary) != 1) {
             throw new DiaryException("写日记失败");
         }
+        publishUpsert(diary.getId(), diary.getDiary());
     }
 
     /**
@@ -98,6 +106,7 @@ public class DiaryServiceImpl implements DiaryService {
         if (diaryMapper.updateDiary(diary) != 1) {
             throw new DiaryException("修改日记失败");
         }
+        publishUpsert(diaryId, diary.getDiary());
     }
 
     /**
@@ -112,6 +121,15 @@ public class DiaryServiceImpl implements DiaryService {
         if (diaryMapper.updateDiary(diary) != 1) {
             throw new DiaryException("删除日记失败");
         }
+        searchEventPublisher.delete(EVENT_INDEX, diaryId);
+    }
+
+    /** 发搜索事件（内容为空时不发，避免把旧正文覆盖成空） */
+    private void publishUpsert(Long diaryId, String content) {
+        if (diaryId == null || content == null || content.isBlank()) {
+            return;
+        }
+        searchEventPublisher.upsert(EVENT_INDEX, diaryId, java.util.Map.of("content", content));
     }
 
     /** pageSize 兜底：空/非正数/超上限都按 20 处理 */

@@ -9,12 +9,12 @@
         order by create_time desc, id asc
     </select>
 
-    <insert id="insertSong">
+    <insert id="insertSong" useGeneratedKeys="true" keyProperty="id">
         insert into song (song_name, singer, status, create_time)
         values (#{songName}, #{singer}, #{status}, #{createTime})
     </insert>
 
-    <insert id="insertBatch">
+    <insert id="insertBatch" useGeneratedKeys="true" keyProperty="id">
         insert into song (song_name, singer, status, create_time) values
         <foreach collection="list" item="item" separator=",">
             (#{item.songName}, #{item.singer}, #{item.status}, #{item.createTime})

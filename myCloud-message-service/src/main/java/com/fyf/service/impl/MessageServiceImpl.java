@@ -4,6 +4,7 @@ import com.fyf.dto.CursorPage;
 import com.fyf.dto.MessageDTO;
 import com.fyf.entity.Message;
 import com.fyf.enums.MessageStatusEnum;
+import com.fyf.event.SearchEventPublisher;
 import com.fyf.exception.MessageException;
 import com.fyf.mapper.MessageMapper;
 import com.fyf.result.CursorPageResult;
@@ -33,6 +34,12 @@ public class MessageServiceImpl implements MessageService {
 
     @Resource
     private StringRedisTemplate stringRedisTemplate;
+
+    @Resource
+    private SearchEventPublisher searchEventPublisher;
+
+    /** 搜索事件里的索引名 */
+    private static final String EVENT_INDEX = "message";
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -86,6 +93,7 @@ public class MessageServiceImpl implements MessageService {
         if(affectedRows != 1){
             throw new MessageException("发布失败");
         }
+        publishUpsert(message.getId(), message.getMessage());
     }
 
     /**
@@ -100,6 +108,15 @@ public class MessageServiceImpl implements MessageService {
         if(affectedRows != 1){
             throw new MessageException("删除失败");
         }
+        searchEventPublisher.delete(EVENT_INDEX, messageId);
+    }
+
+    /** 发搜索事件（内容为空时不发） */
+    private void publishUpsert(Long messageId, String content) {
+        if (messageId == null || content == null || content.isBlank()) {
+            return;
+        }
+        searchEventPublisher.upsert(EVENT_INDEX, messageId, java.util.Map.of("content", content));
     }
 
     /**

@@ -22,7 +22,7 @@
         <if test="status!=null">and status=#{status}</if>
     </select>
 
-    <insert id="insertDiary">
+    <insert id="insertDiary" useGeneratedKeys="true" keyProperty="id">
         insert into diary
         <trim prefix="(" suffix=")" suffixOverrides=",">
             <if test="diary!=null">diary,</if>

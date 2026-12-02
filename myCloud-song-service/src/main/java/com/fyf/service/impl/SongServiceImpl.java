@@ -5,6 +5,7 @@ import com.fyf.dto.SongGroupDTO;
 import com.fyf.dto.SongSaveDTO;
 import com.fyf.entity.Song;
 import com.fyf.enums.SongStatusEnum;
+import com.fyf.event.SearchEventPublisher;
 import com.fyf.exception.SongException;
 import com.fyf.mapper.SongMapper;
 import com.fyf.service.SongService;
@@ -41,6 +42,12 @@ public class SongServiceImpl implements SongService {
 
     @Resource
     private SongMapper songMapper;
+
+    @Resource
+    private SearchEventPublisher searchEventPublisher;
+
+    /** 搜索事件里的索引名 */
+    private static final String EVENT_INDEX = "song";
 
     @Override
     public List<SongGroupDTO> songGroups() {
@@ -79,6 +86,7 @@ public class SongServiceImpl implements SongService {
         if (songMapper.insertSong(song) != 1) {
             throw new SongException("添加歌曲失败");
         }
+        publishUpsert(song.getId(), song.getSongName(), song.getSinger());
     }
 
     @Override
@@ -110,6 +118,8 @@ public class SongServiceImpl implements SongService {
 
         songMapper.insertBatch(rows);
         log.info("批量导入 {} 首歌曲", rows.size());
+        // 事务内只登记，提交后才真正发送（SearchEventPublisher 会注册 afterCommit）
+        rows.forEach(song -> publishUpsert(song.getId(), song.getSongName(), song.getSinger()));
         return rows.size();
     }
 
@@ -122,9 +132,25 @@ public class SongServiceImpl implements SongService {
         if (songMapper.updateSong(song) != 1) {
             throw new SongException("歌曲不存在或已删除");
         }
+        searchEventPublisher.delete(EVENT_INDEX, songId);
     }
 
     /* ---------------- 内部方法 ---------------- */
+
+    /** 发搜索事件：标题=歌名，正文=歌手（方便按歌手搜） */
+    private void publishUpsert(Long songId, String songName, String singer) {
+        if (songId == null) {
+            return;
+        }
+        java.util.Map<String, Object> payload = new java.util.HashMap<>();
+        if (songName != null && !songName.isBlank()) {
+            payload.put("title", songName);
+        }
+        if (singer != null && !singer.isBlank()) {
+            payload.put("content", singer);
+        }
+        searchEventPublisher.upsert(EVENT_INDEX, songId, payload);
+    }
 
     private Song buildSong(SongSaveDTO dto) {
         Song song = new Song();

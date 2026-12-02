@@ -4,6 +4,7 @@ import com.fyf.dto.CursorPage;
 import com.fyf.dto.TodoDTO;
 import com.fyf.entity.Todo;
 import com.fyf.enums.TodoStatusEnum;
+import com.fyf.event.SearchEventPublisher;
 import com.fyf.exception.TodoException;
 import com.fyf.mapper.TodoMapper;
 import com.fyf.result.CursorPageResult;
@@ -24,6 +25,12 @@ public class TodoServiceImpl implements TodoService {
 
     @Resource
     private TodoMapper todoMapper;
+
+    @Resource
+    private SearchEventPublisher searchEventPublisher;
+
+    /** 搜索事件里的索引名 */
+    private static final String EVENT_INDEX = "todo";
 
     /**
      * 日程列表：游标分页（create_time desc, id desc），status 可选 0/1
@@ -68,6 +75,7 @@ public class TodoServiceImpl implements TodoService {
         if (todoMapper.insertTodo(todo) != 1) {
             throw new TodoException("新建日程失败");
         }
+        publishUpsert(todo.getId(), todo.getContent());
     }
 
     /**
@@ -85,6 +93,7 @@ public class TodoServiceImpl implements TodoService {
         if (todoMapper.updateTodoContent(todo, TodoStatusEnum.DELETE.getCode()) != 1) {
             throw new TodoException("修改日程失败");
         }
+        publishUpsert(todoId, content);
     }
 
     /**
@@ -127,6 +136,15 @@ public class TodoServiceImpl implements TodoService {
         if (todoMapper.updateTodoStatus(todo, TodoStatusEnum.DELETE.getCode()) != 1) {
             throw new TodoException("日程不存在或已删除");
         }
+        searchEventPublisher.delete(EVENT_INDEX, todoId);
+    }
+
+    /** 发搜索事件（新建/改内容）；单纯切换完成状态不影响可搜内容，不发事件 */
+    private void publishUpsert(Long todoId, String content) {
+        if (todoId == null || content == null || content.isBlank()) {
+            return;
+        }
+        searchEventPublisher.upsert(EVENT_INDEX, todoId, java.util.Map.of("content", content));
     }
 
     /** 校验并在日程不存在/已删除时抛异常 */

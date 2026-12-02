@@ -22,7 +22,7 @@
         <if test="status!=null">and status=#{status}</if>
     </select>
 
-    <insert id="insertAlbum">
+    <insert id="insertAlbum" useGeneratedKeys="true" keyProperty="id">
         insert into album
         <trim prefix="(" suffix=")" suffixOverrides=",">
             <if test="photoName!=null">photo_name,</if>

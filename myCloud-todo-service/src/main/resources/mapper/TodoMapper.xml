@@ -23,7 +23,7 @@
         <if test="deleteStatus!=null">and status&lt;&gt;#{deleteStatus}</if>
     </select>
 
-    <insert id="insertTodo">
+    <insert id="insertTodo" useGeneratedKeys="true" keyProperty="id">
         insert into todo
         <trim prefix="(" suffix=")" suffixOverrides=",">
             <if test="content!=null">content,</if>
