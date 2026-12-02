@@ -20,11 +20,10 @@ myCloud-web/
 │  ├─ base.css       变量 / 重置 / 排版
 │  └─ layout.css     顶栏 / 卡片 / 表单 / 表格 / 弹窗 / 分页
 └─ js/
-   ├─ config.js      全局配置（网关地址、mock 开关、接口前缀）
+   ├─ config.js      全局配置（网关地址、接口前缀、分页大小）
    ├─ request.js     统一 fetch 封装（token 头、响应解析、字段兼容、401 跳转）
    ├─ auth.js        登录态 + 顶栏渲染 + 模块清单
    ├─ ui.js          toast / confirm / modal / 时间格式化
-   ├─ mock.js        假数据（仅当 CONFIG.MOCK_PATHS 命中时才生效）
    └─ pages/         各页面业务逻辑
 ```
 
@@ -55,14 +54,9 @@ Get-NetTCPConnection -State Listen | ? { $_.LocalPort -in $ports } |
 | 配置 | 说明 |
 |---|---|
 | `BASE_URL` | 网关地址，默认 `http://localhost:8080` |
-| `USE_MOCK` | mock 总开关，当前为 `true` |
-| `MOCK_PATHS` | **只对这些前缀走 mock；当前为空数组 `[]`，所以 8 个模块全部走真实接口** |
 | `PAGE_SIZE` | 游标分页每页条数，默认 10（后端上限 20） |
 | `ANNOUNCEMENTS` | 顶栏公告的**默认值**（Redis 里从未设置过时使用），固定 3 条、每条 200 字 |
 | `ANNOUNCEMENT_KEY` | 旧版本本机公告的 `localStorage` key（仅用于首次迁移到 Redis） |
-
-> 换句话说：`USE_MOCK: true` 不等于「用假数据」，真正的开关是 `MOCK_PATHS`。
-> 后端功能已全部实现，后续可把 `USE_MOCK` 置为 `false` 并删除 `js/mock.js` 的引入。
 
 ## 鉴权与接口口径
 
@@ -232,7 +226,7 @@ Auth.initSideDock('note');                   // 左侧抽屉，当前模块高�
 **改动任意 css/js 后，必须把 9 个 html 的版本号一起 bump**，否则只改了 `layout.css`
 却只有部分页面换版本号，其余页面会继续读浏览器缓存里的旧样式。
 
-当前统一版本：`?v=20261130y`
+当前统一版本：`?v=20261202a`
 
 批量修改（PowerShell，避免写 BOM）：
 
@@ -241,13 +235,12 @@ cd D:\myProject\myCloud\myCloud\myCloud-web
 Get-ChildItem *.html | ForEach-Object {
   $p = $_.FullName
   $t = [IO.File]::ReadAllText($p)
-  $n = [Text.RegularExpressions.Regex]::Replace($t, '\?v=[0-9A-Za-z]+', '?v=20261130y')
+  $n = [Text.RegularExpressions.Regex]::Replace($t, '\?v=[0-9A-Za-z]+', '?v=20261202a')
   [IO.File]::WriteAllText($p, $n, (New-Object Text.UTF8Encoding($false)))
 }
 ```
 
 ## 已知问题
 
-1. `js/mock.js` 仍被 9 个页面引入，但 `MOCK_PATHS` 为空 ⇒ 永不命中；确认不再需要 mock 后可整体删除。
-2. 头像存在 Redis（`user:avatar:{userId}`，无 TTL），Redis 未开 AOF 时重启会丢失，重新上传即可。
-3. `?v=` 版本号目前靠手工维护，页面多了之后建议改成服务端模板变量或构建步骤。
+1. 头像存在 Redis（`user:avatar:{userId}`，无 TTL），Redis 未开 AOF 时重启会丢失，重新上传即可。
+2. `?v=` 版本号靠 `scripts/bump-web-version.ps1` 统一维护；页面多了之后建议改成服务端模板变量或构建步骤。
