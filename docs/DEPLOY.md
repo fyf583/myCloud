@@ -1,0 +1,197 @@
+# 部署：按需 SSH 隧道（面试 / 自己看）
+
+> 适用场景：**本机开热点时才可访问**，不开就显示「服务暂时离线」。
+> 零额外软件（Windows 自带 OpenSSH），不注册开机自启。
+
+## 架构
+
+```
+面试官 / 你自己
+   ↓  http://8.159.153.172/   或   http://8.159.153.172:8080/
+┌──────────────────────────────┐
+│ 阿里云 2C2G（常开，占用 ~10MB）│
+│ Nginx :80 / :8080            │
+│   /      → 127.0.0.1:15500   │  （SSH 反向隧道出口）
+│   /api/  → 127.0.0.1:18080   │
+└──────────────────────────────┘
+   ↑ SSH 反向隧道（加密，本机主动连出，不需要公网 IP）
+┌──────────────────────────────┐
+│ 你的本机（开热点时才在线）      │
+│ ssh -R 15500:127.0.0.1:5500  │
+│ ssh -R 18080:127.0.0.1:8080  │
+│ 10 个服务 + ES（全功能）       │
+└──────────────────────────────┘
+```
+
+**为什么用 SSH 而不是 frp**：Windows 自带 `ssh.exe`，零下载；frp 客户端约 12MB，国内下载被限速到 4KB/s。
+
+## 一、服务器一次性配置
+
+在阿里云上以 root 执行（会装 Nginx、加本机公钥、写反代配置并启动）：
+
+```bash
+set -e
+
+# 1) 装 Nginx
+command -v nginx >/dev/null 2>&1 || dnf install -y nginx
+nginx -v
+
+# 2) 加入本机 SSH 公钥（免密，只允许这一把钥匙）
+mkdir -p /root/.ssh && chmod 700 /root/.ssh
+touch /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys
+grep -q 'mycloud-aliyun' /root/.ssh/authorized_keys || \
+  echo 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINk+LPBc5+69acp4+26CIpAiKg6EGnKkpjPhCauIUV+3 mycloud-aliyun' >> /root/.ssh/authorized_keys
+echo "公钥已就绪"
+
+# 3) 离线页（本机没开隧道时显示）
+cat > /usr/share/nginx/html/offline.html <<'HTML'
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>myCloud · 暂时离线</title>
+<style>
+  body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;
+       font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;background:#f8fafc;color:#334155}
+  .box{text-align:center;padding:40px}
+  .emoji{font-size:56px}
+  h1{font-size:20px;margin:16px 0 8px}
+  p{color:#64748b;font-size:14px;margin:4px 0}
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="emoji">😴</div>
+  <h1>myCloud 暂时离线</h1>
+  <p>站长还没有开启服务，请稍后再试。</p>
+</div>
+</body>
+</html>
+HTML
+
+# 4) Nginx 站点：同时监听 80 和 8080，前端走 /，接口走 /api/
+[ -f /etc/nginx/conf.d/default.conf ] && mv /etc/nginx/conf.d/default.conf /etc/nginx/conf.d/default.conf.bak
+cat > /etc/nginx/conf.d/mycloud.conf <<'NGINX'
+server {
+    listen 80 default_server;
+    listen 8080 default_server;
+    server_name _;
+
+    client_max_body_size 50m;
+
+    # 前端页面（来自本机 5500，经 SSH 隧道）
+    location / {
+        proxy_pass http://127.0.0.1:15500;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_read_timeout 120s;
+    }
+
+    # 网关接口（来自本机 8080，经 SSH 隧道）
+    location /api/ {
+        proxy_pass http://127.0.0.1:18080/;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_read_timeout 120s;
+        proxy_send_timeout 120s;
+    }
+
+    # 本机没开隧道时，显示离线页而不是 502
+    error_page 502 503 504 /offline.html;
+    location = /offline.html {
+        root /usr/share/nginx/html;
+        internal;
+    }
+}
+NGINX
+
+# 5) 校验并启动
+nginx -t
+systemctl enable --now nginx
+systemctl reload nginx
+echo "服务器配置完成"
+```
+
+**阿里云安全组**只需放行：
+
+| 端口 | 用途 |
+|---|---|
+| `80` | 访问入口（不带端口） |
+| `8080` | 访问入口（备用；若 80 被未备案策略拦截就用这个） |
+| `22` | SSH（建议限制来源为本机 IP，不固定就保持 0.0.0.0/0） |
+
+> 不需要开 15500 / 18080：SSH 隧道只在服务器本地监听，由 Nginx 反代。
+
+## 二、每次使用（本机）
+
+```powershell
+cd D:\myProject\myCloud\myCloud
+
+# 1. 手机开热点，本机连上
+# 2. 启动服务（如果没在跑）
+powershell -File scripts\start-all.ps1
+
+# 3. 建立隧道（前台窗口，关掉即断开）
+powershell -File scripts\start-tunnel.ps1
+```
+
+脚本会先检查 8080/5500 是否在监听、服务器 22 是否可达，然后打印：
+
+```
+访问地址：http://8.159.153.172/  或  http://8.159.153.172:8080/
+关闭此窗口即断开隧道
+```
+
+## 三、验证
+
+```powershell
+# 本机（应返回登录页 HTML）
+curl.exe -s http://localhost:5500/ | Select-Object -First 1
+
+# 服务器（隧道建立后，应返回前端 HTML）
+ssh -i $env:USERPROFILE\.ssh\mycloud_aliyun root@8.159.153.172 "curl -s http://127.0.0.1:15500 | head -3"
+
+# 服务器（网关健康）
+ssh -i $env:USERPROFILE\.ssh\mycloud_aliyun root@8.159.153.172 "curl -s http://127.0.0.1:18080/actuator/health"
+
+# 公网（用手机 4G，不要连 WiFi）
+#   http://8.159.153.172/       → 能打开 = 80 可用
+#   http://8.159.153.172:8080/  → 一定能打开
+```
+
+## 四、排障
+
+| 现象 | 原因 | 解决 |
+|---|---|---|
+| 打开显示「myCloud 暂时离线」 | 本机没开隧道 / 隧道断了 | 本机重跑 `start-tunnel.ps1` |
+| `start-tunnel.ps1` 报「8080 端口没有监听」 | 服务没起 | `start-all.ps1` |
+| 隧道启动报 `remote port forwarding failed` | 服务器 15500/18080 被占（上次隧道没断干净） | 服务器执行 `ss -lntp \| grep -E '15500\|18080'`，杀掉残留 ssh 进程 |
+| 页面能打开但登录报网络错误 | `/api` 反代没生效 | 服务器检查 `nginx -t` 和 `/etc/nginx/conf.d/mycloud.conf` |
+| 上传文件 413 | Nginx `client_max_body_size` 太小 | 已设 50m，够用 |
+| 手机连 WiFi 打不开 | 手机和本机在同一局域网，DNS/端口不同 | 面试时用 4G 验证 |
+| 80 打不开、8080 能打开 | 阿里云对未备案 IP 的 80 做了拦截 | 直接发 8080 地址给面试官 |
+
+## 五、面试前 Checklist（提前 10 分钟）
+
+- [ ] 手机开热点，电脑连上
+- [ ] `powershell -File scripts\start-all.ps1`，等 `health.ps1` 输出 `ALL OK`
+- [ ] `powershell -File scripts\start-tunnel.ps1`，看到「访问地址」
+- [ ] **手机关 WiFi、用 4G** 打开 `http://8.159.153.172:8080/`，能登录
+- [ ] 搜一次「分页」，确认搜索能用
+- [ ] 把地址发给面试官（优先给不带端口的 80，打不开再给 8080）
+- [ ] 演示期间**别关热点、别关隧道窗口、别让电脑睡眠**
+
+## 六、安全说明
+
+| 项 | 现状 |
+|---|---|
+| 隧道 | SSH 加密；只有一把密钥能登录；`authorized_keys` 里只加了本机这一把 |
+| 端口暴露 | 只有 80/8080 对外（Nginx）；网关 8080 只监听本机，由 Nginx 反代 |
+| 数据库 | 服务器上的 MariaDB 监听 0.0.0.0:3306，**安全组不要放行 3306** |
+| JWT 密钥 | 本机继续用默认密钥（仅内网/隧道使用）。如果要长期公开，必须配 `MYCLOUD_JWT_SECRET` |
+| 关闭隧道 | 关闭 `start-tunnel.ps1` 窗口即可；服务器上残留的 ssh 会话会在 30 秒心跳失败后自动断开 |

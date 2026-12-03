@@ -3,8 +3,19 @@
  * 说明：所有页面都在最前面引入本文件，其它 js 通过 window.CONFIG 读取。
  */
 window.CONFIG = {
-  /** 网关地址：前端所有请求都打到这里，由网关转发到各微服务 */
-  BASE_URL: 'http://localhost:8080',
+  /**
+   * 网关地址：
+   *  - 本地开发（localhost / 127.0.0.1）直连 8080，和以前一样
+   *  - 线上（经阿里云 Nginx）走同源 /api，由 Nginx 反代到网关
+   *    → 同源请求，完全不需要 CORS
+   */
+  BASE_URL: (function () {
+    var host = location.hostname;
+    if (host === 'localhost' || host === '127.0.0.1' || host === '') {
+      return 'http://localhost:8080';
+    }
+    return location.origin + '/api';
+  })(),
 
   /** localStorage 的 key */
   TOKEN_KEY: 'mycloud_token',
