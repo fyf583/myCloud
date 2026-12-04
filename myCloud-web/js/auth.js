@@ -114,7 +114,8 @@
       await Http.post(C.API.auth + '/logout', undefined, { silent: true });
     } catch (e) { /* 网关已失效也照样退出 */ }
     Http.clearLogin();
-    location.href = pageUrl('index.html');
+    // 现在游客也能浏览：退出后回首页以游客身份继续看，而不是硬跳登录页
+    location.href = pageUrl('home.html');
   }
 
   /**
