@@ -303,6 +303,17 @@
 .song-singer { color: var(--text-sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .song-time { color: var(--text-light); font-size: 12px; }
 
+/* 编辑弹窗里的危险操作区（删除歌曲） */
+.song-edit-danger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+.song-edit-tip { font-size: 12px; color: var(--text-light); }
+
 /* ---------------- 批量导入弹窗 ---------------- */
 .import-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
 .import-tabs button {

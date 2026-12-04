@@ -21,4 +21,12 @@ public interface SongMapper {
 
     /** 修改 / 软删除歌曲 */
     Integer updateSong(@Param("song") Song song);
+
+    /**
+     * 编辑歌曲信息（歌名 / 歌手）。
+     * <p>与 {@link #updateSong} 的区别：这里的字段是显式赋值，
+     * 所以 singer 传 null 时会把库里的歌手清空（动态 SQL 做不到这一点）。
+     * 只更新 {@code status = 1} 的记录，返回受影响行数供 Service 判断歌曲是否存在。
+     */
+    Integer updateSongInfo(@Param("song") Song song);
 }

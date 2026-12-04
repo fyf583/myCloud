@@ -1,8 +1,10 @@
 /**
  * pages/song.js —— 我的歌单
  * 接口：GET /song（按年月分组的歌单）、POST /song（添加）、
- *       POST /song/batch（批量导入）、POST /song/rm/{songId}（删除）
+ *       POST /song/batch（批量导入）、POST /song/{songId}（编辑）、
+ *       POST /song/rm/{songId}（删除，软删除）
  * 说明：歌单只记录 序号 / 歌名 / 歌手 / 导入时间，不保存音频文件，也不提供播放。
+ *       列表里只放一个「编辑」按钮，编辑弹窗内同时提供修改与删除，避免误删。
  */
 (function () {
   if (!Auth.requireLogin()) return;
@@ -36,7 +38,7 @@
             '<span class="song-singer" title="' + UI.escapeHtml(song.singer || '') + '">' +
               UI.escapeHtml(song.singer || '—') + '</span>' +
             '<span class="song-time">' + UI.escapeHtml(UI.formatTime(song.createTime)) + '</span>' +
-            '<button class="btn-text danger btn-sm" data-del="' + song.id + '" type="button">删除</button>' +
+            '<button class="btn-text btn-sm" data-edit="' + song.id + '" type="button">编辑</button>' +
           '</div>';
       }).join('');
 
@@ -115,17 +117,67 @@
     });
   });
 
-  /* ---------------- 删除 ---------------- */
-  groupsEl.addEventListener('click', async function (event) {
-    const btn = event.target.closest('[data-del]');
-    if (!btn) return;
-    const ok = await UI.confirm('确定从歌单移除这首歌吗？');
-    if (!ok) return;
+  /* ---------------- 编辑（改歌名/歌手 + 删除） ---------------- */
+  /** 在已加载的分组数据里按 id 找歌（弹窗要用原始值回填） */
+  function findSong(songId) {
+    for (let i = 0; i < state.groups.length; i++) {
+      const songs = state.groups[i].songs || [];
+      for (let j = 0; j < songs.length; j++) {
+        if (String(songs[j].id) === String(songId)) return songs[j];
+      }
+    }
+    return null;
+  }
 
-    await Http.post(CONFIG.API.song + '/rm/' + btn.getAttribute('data-del'));
-    UI.toast('已删除', 'success');
-    await load();
+  groupsEl.addEventListener('click', function (event) {
+    const btn = event.target.closest('[data-edit]');
+    if (!btn) return;
+    const song = findSong(btn.getAttribute('data-edit'));
+    if (song) openEditor(song);
   });
+
+  /**
+   * 编辑歌曲：一个弹窗同时承载「修改」与「删除」。
+   *   保存 → POST /song/{id}（歌名 / 歌手，歌手留空即清空）
+   *   删除 → POST /song/rm/{id}（软删除，二次确认）
+   */
+  function openEditor(song) {
+    const modal = UI.modal({
+      title: '编辑歌曲',
+      body:
+        '<div class="form-item"><label class="form-label">歌曲名称<span class="required">*</span></label>' +
+        '<input class="input" id="editSongName" maxlength="100" placeholder="例如：Snow halation" value="' +
+          UI.escapeHtml(song.songName || '') + '"></div>' +
+        '<div class="form-item"><label class="form-label">歌手</label>' +
+        '<input class="input" id="editSinger" maxlength="50" placeholder="留空则不显示歌手" value="' +
+          UI.escapeHtml(song.singer || '') + '"></div>' +
+        '<div class="song-edit-danger">' +
+          '<button class="btn-text danger btn-sm" type="button" id="btnDeleteSong">删除这首歌</button>' +
+          '<span class="song-edit-tip">删除后不可恢复</span>' +
+        '</div>',
+      okText: '保存',
+      onOk: async function (bodyEl) {
+        const songName = bodyEl.querySelector('#editSongName').value.trim();
+        const singer = bodyEl.querySelector('#editSinger').value.trim();
+
+        if (!songName) { UI.toast('请填写歌曲名称', 'warning'); return false; }
+
+        await Http.post(CONFIG.API.song + '/' + song.id, { songName: songName, singer: singer });
+        UI.toast('已保存', 'success');
+        await load();
+      }
+    });
+
+    modal.body.querySelector('#btnDeleteSong').addEventListener('click', async function () {
+      const ok = await UI.confirm('确定从歌单移除「' + (song.songName || '这首歌') + '」吗？');
+      if (!ok) return;
+
+      await Http.post(CONFIG.API.song + '/rm/' + song.id);
+      UI.toast('已删除', 'success');
+      modal.close();
+      await load();
+    });
+  }
 
   $('btnRefresh').addEventListener('click', function () { load(); });
 

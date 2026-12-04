@@ -21,7 +21,8 @@ import java.util.List;
  * GET  /song              歌单（按导入时间的年月分组）
  * POST /song              手动添加一首歌
  * POST /song/batch        批量导入（图片识别结果 / 粘贴文本），返回实际导入条数
- * POST /song/rm/{songId}  删除歌曲
+ * POST /song/{songId}     编辑歌曲（歌名 / 歌手，歌手可清空）
+ * POST /song/rm/{songId}  删除歌曲（软删除）
  * </pre>
  * 说明：歌单只记录 序号 / 歌名 / 歌手 / 导入时间，不保存音频文件，也不提供播放接口。
  */
@@ -50,6 +51,14 @@ public class SongController {
     @PostMapping("/batch")
     public Result<Integer> batchImport(@RequestBody List<SongSaveDTO> songs) {
         return Result.success(songService.batchImport(songs));
+    }
+
+    /** 编辑歌曲（歌名 / 歌手），歌手可清空 */
+    @PostMapping("/{songId}")
+    public Result<Void> updateSong(@PathVariable("songId") Long songId,
+                                   @RequestBody SongSaveDTO songSaveDTO) {
+        songService.updateSong(songId, songSaveDTO);
+        return Result.success();
     }
 
     /** 删除歌曲（软删除） */

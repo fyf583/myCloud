@@ -124,6 +124,30 @@ public class SongServiceImpl implements SongService {
     }
 
     @Override
+    public void updateSong(Long songId, SongSaveDTO songSaveDTO) {
+        if (songId == null) {
+            throw new SongException("歌曲 id 不能为空");
+        }
+        if (songSaveDTO == null) {
+            throw new SongException("歌曲信息不能为空");
+        }
+
+        Song song = new Song();
+        song.setId(songId);
+        song.setSongName(validateSongName(songSaveDTO.getSongName()));
+        // 歌手允许清空：resolveSinger 对空串返回 null，updateSongInfo 会把 singer 写成 NULL
+        song.setSinger(resolveSinger(songSaveDTO.getSinger()));
+        // 只更新未删除的记录：where 里带 status，更新不到说明歌曲不存在或已删除
+        song.setStatus(SongStatusEnum.NORMAL.getCode());
+
+        if (songMapper.updateSongInfo(song) != 1) {
+            throw new SongException("歌曲不存在或已删除");
+        }
+        // 歌名 / 歌手变了，同步刷新搜索索引
+        publishUpsert(songId, song.getSongName(), song.getSinger());
+    }
+
+    @Override
     public void deleteSong(Long songId) {
         Song song = new Song();
         song.setId(songId);

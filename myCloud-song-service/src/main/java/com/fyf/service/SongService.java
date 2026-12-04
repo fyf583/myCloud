@@ -19,6 +19,12 @@ public interface SongService {
     /** 批量导入（图片识别结果 / 粘贴的文本），返回实际插入条数 */
     int batchImport(List<SongSaveDTO> songs);
 
+    /**
+     * 编辑歌曲（歌名 / 歌手）。
+     * <p>歌手允许清空：传空串时库里写成 NULL，列表显示为「—」。
+     */
+    void updateSong(Long songId, SongSaveDTO songSaveDTO);
+
     /** 删除歌曲（软删除） */
     void deleteSong(Long songId);
 }

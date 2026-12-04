@@ -32,4 +32,14 @@
         where id=#{song.id}
     </update>
 
+    <!-- 编辑歌曲：显式赋值，singer 传 null 时也写库（允许清空歌手）；只更新未删除的记录 -->
+    <update id="updateSongInfo">
+        update song
+        set song_name   = #{song.songName},
+            singer      = #{song.singer},
+            update_time = #{song.updateTime}
+        where id = #{song.id}
+          and status = #{song.status}
+    </update>
+
 </mapper>
