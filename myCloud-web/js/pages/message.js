@@ -112,7 +112,15 @@
     btnWrite.classList.remove('hidden');
   }
 
-  btnWrite.addEventListener('click', openCompose);
+  // 游客也能看到「写留言」，点了强制去登录（留言是唯一对登录用户开放的功能）
+  btnWrite.addEventListener('click', function () {
+    if (!Auth.isLogin()) {
+      UI.toast('登录后才能留言', 'warning');
+      setTimeout(function () { location.href = 'index.html'; }, 700);
+      return;
+    }
+    openCompose();
+  });
   $('btnCancelWrite').addEventListener('click', closeCompose);
   input.addEventListener('keydown', function (event) {
     if (event.key === 'Escape') closeCompose();
