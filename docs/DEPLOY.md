@@ -70,7 +70,41 @@ cat > /usr/share/nginx/html/offline.html <<'HTML'
 </html>
 HTML
 
-# 4) Nginx 站点：同时监听 80 和 8080，前端走 /，接口走 /api/
+# 4) 去掉 nginx.conf 自带的 default server
+#    实测 alinux3 的 nginx 1.24.0 自带 `server { listen 80; server_name _; }`，
+#    它会和我们的站点抢 80（nginx -t 会报 conflicting server name "_"），
+#    表现为 http://IP/ 打开的是默认页/404 而不是前端。
+[ -f /etc/nginx/nginx.conf ] && cp -n /etc/nginx/nginx.conf /etc/nginx/nginx.conf.bak
+cat > /etc/nginx/nginx.conf <<'NGINXCONF'
+user nginx;
+worker_processes auto;
+error_log /var/log/nginx/error.log notice;
+pid /run/nginx.pid;
+include /usr/share/nginx/modules/*.conf;
+
+events {
+    worker_connections 1024;
+}
+
+http {
+    log_format main '$remote_addr - $remote_user [$time_local] "$request" '
+                    '$status $body_bytes_sent "$http_referer" '
+                    '"$http_user_agent" "$http_x_forwarded_for"';
+    access_log /var/log/nginx/access.log main;
+
+    sendfile on;
+    tcp_nopush on;
+    keepalive_timeout 65;
+    types_hash_max_size 4096;
+
+    include /etc/nginx/mime.types;
+    default_type application/octet-stream;
+
+    include /etc/nginx/conf.d/*.conf;
+}
+NGINXCONF
+
+# 5) Nginx 站点：同时监听 80 和 8080，前端走 /，接口走 /api/
 [ -f /etc/nginx/conf.d/default.conf ] && mv /etc/nginx/conf.d/default.conf /etc/nginx/conf.d/default.conf.bak
 cat > /etc/nginx/conf.d/mycloud.conf <<'NGINX'
 server {
@@ -80,7 +114,7 @@ server {
 
     client_max_body_size 50m;
 
-    # 前端页面（来自本机 5500，经 SSH 隧道）
+    # 前端页面（来自本机 5500，经 SSH 隧道 15500）
     location / {
         proxy_pass http://127.0.0.1:15500;
         proxy_http_version 1.1;
@@ -88,9 +122,13 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_read_timeout 120s;
+
+        # 隧道没起时显示离线页；=200 让浏览器正常渲染而不是停在 502 错误页
+        error_page 502 503 504 =200 /offline.html;
     }
 
-    # 网关接口（来自本机 8080，经 SSH 隧道）
+    # 网关接口（来自本机 8080，经 SSH 隧道 18080）
+    # 这里刻意不写 error_page：保持真实 502/503，前端 XHR 才能正确提示
     location /api/ {
         proxy_pass http://127.0.0.1:18080/;
         proxy_http_version 1.1;
@@ -101,8 +139,6 @@ server {
         proxy_send_timeout 120s;
     }
 
-    # 本机没开隧道时，显示离线页而不是 502
-    error_page 502 503 504 /offline.html;
     location = /offline.html {
         root /usr/share/nginx/html;
         internal;
@@ -110,10 +146,11 @@ server {
 }
 NGINX
 
-# 5) 校验并启动
+# 6) 校验并启动
 nginx -t
 systemctl enable --now nginx
 systemctl reload nginx
+ss -lntp | grep -E ':80 |:8080 ' || echo "警告：80/8080 没有监听"
 echo "服务器配置完成"
 ```
 
@@ -153,15 +190,18 @@ powershell -File scripts\start-tunnel.ps1
 # 本机（应返回登录页 HTML）
 curl.exe -s http://localhost:5500/ | Select-Object -First 1
 
-# 服务器（隧道建立后，应返回前端 HTML）
-ssh -i $env:USERPROFILE\.ssh\mycloud_aliyun root@8.159.153.172 "curl -s http://127.0.0.1:15500 | head -3"
+# 服务器（Nginx 是否在监听 80/8080）
+ssh -i $env:USERPROFILE\.ssh\mycloud_aliyun root@8.159.153.172 "ss -lntp | grep -E ':80 |:8080 '"
 
-# 服务器（网关健康）
-ssh -i $env:USERPROFILE\.ssh\mycloud_aliyun root@8.159.153.172 "curl -s http://127.0.0.1:18080/actuator/health"
+# 服务器（隧道建立后：15500 → 302 跳 index.html；18080 → {"status":"UP"}）
+ssh -i $env:USERPROFILE\.ssh\mycloud_aliyun root@8.159.153.172 "curl -s -o /dev/null -w 'front=%{http_code}\n' http://127.0.0.1:15500/; curl -s http://127.0.0.1:18080/actuator/health"
+
+# 服务器（隧道没起时：页面 200 + 离线页 704 字节，API 仍 502）
+ssh -i $env:USERPROFILE\.ssh\mycloud_aliyun root@8.159.153.172 "curl -s -o /dev/null -w 'page=%{http_code} size=%{size_download}\n' http://127.0.0.1:8080/; curl -s -o /dev/null -w 'api=%{http_code}\n' http://127.0.0.1:8080/api/user/me"
 
 # 公网（用手机 4G，不要连 WiFi）
-#   http://8.159.153.172/       → 能打开 = 80 可用
-#   http://8.159.153.172:8080/  → 一定能打开
+#   http://8.159.153.172/       → 能打开 = 80 可用（安全组必须放行 80）
+#   http://8.159.153.172:8080/  → 一定能打开（实测 200，标题「登录 · myCloud」）
 ```
 
 ## 四、排障
@@ -174,7 +214,11 @@ ssh -i $env:USERPROFILE\.ssh\mycloud_aliyun root@8.159.153.172 "curl -s http://1
 | 页面能打开但登录报网络错误 | `/api` 反代没生效 | 服务器检查 `nginx -t` 和 `/etc/nginx/conf.d/mycloud.conf` |
 | 上传文件 413 | Nginx `client_max_body_size` 太小 | 已设 50m，够用 |
 | 手机连 WiFi 打不开 | 手机和本机在同一局域网，DNS/端口不同 | 面试时用 4G 验证 |
-| 80 打不开、8080 能打开 | 阿里云对未备案 IP 的 80 做了拦截 | 直接发 8080 地址给面试官 |
+| 80 打不开、8080 能打开 | 安全组没放行 80（连接超时），或阿里云对未备案 IP 的 80 做了拦截 | 放行 80/TCP；不确定就直接发 8080 地址 |
+| `http://IP:8080/` 是 Nginx 默认页或 404 | `nginx.conf` 自带的 `server { listen 80; server_name _; }` 抢了 80 | 用第一节的精简 `nginx.conf`；`nginx -t` 不应再出现 `conflicting server name "_"` |
+| 隧道没起时页面停在 502，看不到离线页 | `error_page` 少了 `=200`，或写在了 `/api/` 的 location 里 | 按第一节写在 `location /` 内：`error_page 502 503 504 =200 /offline.html;` |
+| `ssh` 报 `Permission denied (publickey)` | 服务器 `authorized_keys` 里没有本机公钥 | 控制台执行第一节第 2 步；`wc -l /root/.ssh/authorized_keys` 应为 1 |
+| 端口「连接超时」而不是「积极拒绝」 | 安全组没放行（丢包）；「积极拒绝」才是已放行但没进程监听 | 前者改安全组，后者查 `ss -lntp` 和 `systemctl status nginx` |
 
 ## 五、面试前 Checklist（提前 10 分钟）
 
@@ -195,3 +239,40 @@ ssh -i $env:USERPROFILE\.ssh\mycloud_aliyun root@8.159.153.172 "curl -s http://1
 | 数据库 | 服务器上的 MariaDB 监听 0.0.0.0:3306，**安全组不要放行 3306** |
 | JWT 密钥 | 本机继续用默认密钥（仅内网/隧道使用）。如果要长期公开，必须配 `MYCLOUD_JWT_SECRET` |
 | 关闭隧道 | 关闭 `start-tunnel.ps1` 窗口即可；服务器上残留的 ssh 会话会在 30 秒心跳失败后自动断开 |
+
+## 七、实测环境与预检（2026-12-04）
+
+本仓库这套配置实际在下面这台机器上跑通，可直接对照：
+
+| 项 | 实测值 | 结论 |
+|---|---|---|
+| 系统 | Alibaba Cloud Linux 3 (OpenAnolis Edition) | `dnf` 源含 `alinux3-os/updates/plus/epel` |
+| Nginx | `1.24.0-3.0.2.al8.9`（`alinux3-updates`） | 可直接 `dnf install -y nginx` |
+| SELinux | **Disabled** | ✅ 不需要 `setsebool` |
+| firewalld | **inactive** | ✅ 不需要额外放行（全靠安全组） |
+| 内存 / 磁盘 | 1870M / 40G（用 5.4G） | 只跑 Nginx 够用 |
+| 公网 | `:8080` → **200**（标题「登录 · myCloud」）；`:80` → 超时（安全组未放行） | 面试给 8080 即可 |
+
+**上服务器后先跑这段只读预检**（任何一步和上表不一样，再按提示处理）：
+
+```bash
+echo "=== OS ===";        head -2 /etc/os-release
+echo "=== SELinux ===";   getenforce
+echo "=== firewalld ==="; systemctl is-active firewalld
+echo "=== nginx ===";     (nginx -v 2>&1) || echo "NOT INSTALLED"
+echo "=== listen ===";    ss -lntp | grep -E ':80 |:8080 |:15500 |:18080 ' || echo "NO_LISTENER"
+echo "=== mem/disk ===";  free -m | head -2; df -h / | tail -1
+```
+
+如果你的镜像和上表不同（CentOS/RHEL 常见）：
+
+```bash
+# SELinux = Enforcing 时，Nginx 反代 127.0.0.1 会被拒绝（表现为 502）
+setsebool -P httpd_can_network_connect 1
+
+# firewalld = active 时，安全组放了 80 也进不来
+firewall-cmd --permanent --add-service=http
+firewall-cmd --permanent --add-port=8080/tcp
+firewall-cmd --reload
+```
+
