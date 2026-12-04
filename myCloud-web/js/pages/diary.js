@@ -89,11 +89,24 @@
     }
     listEl.classList.remove('is-empty');
     const ordinals = monthOrdinalMap(state.items);
-    listEl.innerHTML = state.items.map(function (d) {
+    const html = [];
+    let lastYmKey = null;
+    state.items.forEach(function (d) {
       const isExpanded = !!expandedIds[d.id];
       const ym = yearMonth(d.createTime);
       const ordinal = ordinals[d.id];
-      return '' +
+
+      // 月份变化时插入分隔条（跨页加载后同一月仍是连续的，不会重复出现）
+      if (ym.key !== lastYmKey) {
+        lastYmKey = ym.key;
+        html.push(
+          '<div class="diary-month-sep" data-ym="' + ym.key + '">' +
+            '<span class="diary-month-label">' + ym.label + '</span>' +
+          '</div>'
+        );
+      }
+
+      html.push('' +
         '<div class="timeline-item" data-ym="' + ym.key + '">' +
           '<div class="diary-card ' + colorClass(d.id) + (isExpanded ? ' is-expanded' : '') + '" ' +
                'data-card="' + d.id + '">' +
@@ -115,8 +128,9 @@
               '</span>' +
             '</div>' +
           '</div>' +
-        '</div>';
-    }).join('');
+        '</div>');
+    });
+    listEl.innerHTML = html.join('');
     markExpandable();
     renderIndex();
   }
@@ -215,6 +229,8 @@
       state.cursorTime = page.cursorTime;
       renderList();
       renderMore(state.hasMore ? 'more' : 'end');
+      // 首页填不满一屏时主动补一页（IO 只在交叉状态变化时回调）
+      if (state.hasMore) setTimeout(autoLoadIfNearBottom, 80);
     } catch (e) {
       renderMore('error');
       if (!state.items.length) listEl.innerHTML = UI.emptyHTML('加载失败：' + (e.message || ''), '⚠️');
@@ -343,7 +359,29 @@
     }
   }
 
+  /* ---------------- 分页：滚动到底自动加载（后端游标分页） ---------------- */
+  /**
+   * 后端 GET /diary?cursorId=&cursorTime=&pageSize= 是游标分页：
+   * 返回 hasMore + nextCursorId/nextCursorTime，前端把游标原样回传即可取下一页。
+   * 下面让「加载更多」区域进入视口时自动翻页；不支持 IntersectionObserver 的浏览器继续用按钮。
+   */
+  /** 加载区已经接近视口底部时继续翻页（用于首屏内容不足、或 IO 未再次触发的情况） */
+  function autoLoadIfNearBottom() {
+    if (!state.hasMore || state.loading) return;
+    const rect = moreWrap.getBoundingClientRect();
+    if (rect.top <= window.innerHeight + 240) load(false);
+  }
+
+  function setupAutoLoad() {
+    if (!('IntersectionObserver' in window)) return;
+    const observer = new IntersectionObserver(function (entries) {
+      if (entries[0].isIntersecting && state.hasMore && !state.loading) load(false);
+    }, { rootMargin: '240px 0px' });
+    observer.observe(moreWrap);
+  }
+
   $('btnRefresh').addEventListener('click', function () { load(true); });
 
+  setupAutoLoad();
   load(true);
 })();
