@@ -52,7 +52,7 @@
     const cached = getUser() || {};
     if (!isLogin()) return cached;
     try {
-      const data = await Http.get(C.API.user + '/me', { silent: true });
+      const data = await Http.get(C.API.user + '/me', { silent: true, skipAuthRedirect: true });
       if (!data) return cached;
       return updateUser({
         userId: data.id !== undefined && data.id !== null ? data.id : cached.userId,
@@ -734,6 +734,12 @@
 
     // 游客 / 非站长：隐藏写操作按钮（CSS 依赖 body 上的 is-guest / is-owner）
     applyRoleClass();
+    // 登录用户：异步拉一次 /user/me 拿 owner 标记，再应用一次角色样式。
+    // 登录接口只返回 token，localStorage 里一开始没有 owner 字段，
+    // 不补这一步站长自己的按钮也会被藏起来。
+    if (isLogin()) {
+      loadMe().then(function () { applyRoleClass(); }).catch(function () {});
+    }
 
     const btn = document.getElementById('btnLogout');
     if (btn) btn.addEventListener('click', function () { logout(); });
