@@ -212,6 +212,7 @@ ssh -i $env:USERPROFILE\.ssh\mycloud_aliyun root@8.159.153.172 "curl -s -o /dev/
 | `start-tunnel.ps1` 报「8080 端口没有监听」 | 服务没起 | `start-all.ps1` |
 | 隧道启动报 `remote port forwarding failed` | 服务器 15500/18080 被占（上次隧道没断干净） | 服务器执行 `ss -lntp \| grep -E '15500\|18080'`，杀掉残留 ssh 进程 |
 | 页面能打开但登录报网络错误 | `/api` 反代没生效 | 服务器检查 `nginx -t` 和 `/etc/nginx/conf.d/mycloud.conf` |
+| 页面能打开，但登录/注册一点就失败，F12 里 **POST 全是 403、响应体 0 字节**（GET 正常） | 网关 CORS 白名单里没有线上 Origin（浏览器对同源 POST 也会带 `Origin`） | 网关 `spring.cloud.gateway.globalcors` 的 `allowed-origins` 加入线上地址（本仓库已默认含 `http://8.159.153.172` / `:8080`），或用环境变量 `MYCLOUD_CORS_ORIGINS` 覆盖后重启网关 |
 | 上传文件 413 | Nginx `client_max_body_size` 太小 | 已设 50m，够用 |
 | 手机连 WiFi 打不开 | 手机和本机在同一局域网，DNS/端口不同 | 面试时用 4G 验证 |
 | 80 打不开、8080 能打开 | 安全组没放行 80（连接超时），或阿里云对未备案 IP 的 80 做了拦截 | 放行 80/TCP；不确定就直接发 8080 地址 |
