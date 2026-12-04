@@ -282,9 +282,9 @@
 }
 .song-row-head { border-top: none; color: var(--text-sub); font-size: 12px; }
 
-/* 年月坐标（顶部索引）：同月归组、年月倒序 */
-.song-index { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
-.song-index-item {
+/* 年月坐标（顶部索引）：同月归组、年月倒序（歌单 / 日记共用） */
+.song-index, .diary-index { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.song-index-item, .diary-index-item {
   padding: 4px 10px;
   border: 1px solid var(--border);
   border-radius: 999px;
@@ -294,10 +294,10 @@
   cursor: pointer;
   transition: all .18s ease;
 }
-.song-index-item:hover { border-color: #bfdbfe; color: var(--primary-dark); }
-.song-index-item.active { background: var(--primary-light); border-color: #bfdbfe; color: var(--primary-dark); }
-.song-index-item .n { margin-left: 5px; color: var(--text-light); }
-.song-index-empty { font-size: 12px; color: var(--text-light); }
+.song-index-item:hover, .diary-index-item:hover { border-color: #bfdbfe; color: var(--primary-dark); }
+.song-index-item.active, .diary-index-item.active { background: var(--primary-light); border-color: #bfdbfe; color: var(--primary-dark); }
+.song-index-item .n, .diary-index-item .n { margin-left: 5px; color: var(--text-light); }
+.song-index-empty, .diary-index-empty { font-size: 12px; color: var(--text-light); }
 .song-no { color: var(--text-sub); }
 .song-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .song-singer { color: var(--text-sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1261,15 +1261,15 @@ input[type="file"]::file-selector-button:hover {
 /* 圈圈与卡片头部文字对齐；只作用于日记页，相册 / 文件的时间线不受影响 */
 #diaryList .timeline-item::before { top: 17px; }
 
-/* 浅色系配色：粉 / 蓝 / 黄 / 绿 / 红 / 紫 / 青 / 橙 */
-.diary-card.c1 { --card-bg: #fdf2f8; --card-accent: #f472b6; }
-.diary-card.c2 { --card-bg: #eff6ff; --card-accent: #60a5fa; }
-.diary-card.c3 { --card-bg: #fefce8; --card-accent: #facc74; }
-.diary-card.c4 { --card-bg: #f0fdf4; --card-accent: #4ade80; }
-.diary-card.c5 { --card-bg: #fef2f2; --card-accent: #f87171; }
-.diary-card.c6 { --card-bg: #f5f3ff; --card-accent: #a78bfa; }
-.diary-card.c7 { --card-bg: #ecfeff; --card-accent: #22d3ee; }
-.diary-card.c8 { --card-bg: #fff7ed; --card-accent: #fb923c; }
+/* 浅色系配色（低饱和）：粉 / 蓝 / 黄 / 绿 / 红 / 紫 / 青 / 橙 */
+.diary-card.c1 { --card-bg: #fdf8fa; --card-accent: #f0c9d9; }
+.diary-card.c2 { --card-bg: #f7fafe; --card-accent: #c6d9ef; }
+.diary-card.c3 { --card-bg: #fffdf5; --card-accent: #efe2bd; }
+.diary-card.c4 { --card-bg: #f8fcf9; --card-accent: #cbe6d4; }
+.diary-card.c5 { --card-bg: #fef9f9; --card-accent: #f0d1d1; }
+.diary-card.c6 { --card-bg: #faf9fe; --card-accent: #dcd3f0; }
+.diary-card.c7 { --card-bg: #f7fcfd; --card-accent: #cbe6ec; }
+.diary-card.c8 { --card-bg: #fffbf7; --card-accent: #f0dcc8; }
 
 .diary-card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .diary-card-no {
@@ -1282,7 +1282,9 @@ input[type="file"]::file-selector-button:hover {
   color: var(--text-sub);
 }
 .diary-card-date { font-size: 12px; color: var(--text-sub); }
-.diary-card-week { margin-left: auto; font-size: 12px; color: var(--text-light); }
+.diary-card-year { color: var(--text-light); }
+.diary-card-week { margin-left: auto; font-size: 12px; color: var(--text-light); white-space: nowrap; }
+.diary-card-stat { color: var(--text-light); opacity: .85; }
 
 /* 折叠：只显示 4 行，超出的用省略号 */
 .diary-card-text {
@@ -1306,7 +1308,24 @@ input[type="file"]::file-selector-button:hover {
 .diary-card.has-more .diary-card-toggle { display: inline; }
 /* 展开后一定给一个「收起」，否则长文里没有可点的提示 */
 .diary-card.is-expanded .diary-card-toggle { display: inline; }
-.diary-card-actions { display: flex; gap: 2px; margin-left: auto; }
+.diary-card-actions {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+  opacity: 0;
+  transition: opacity .16s ease;
+}
+/* 桌面端：鼠标移到卡片上（或键盘聚焦）才显示操作，平时更干净 */
+.diary-card:hover .diary-card-actions,
+.diary-card:focus-within .diary-card-actions { opacity: 1; }
+/* 触屏没有 hover，直接常显 */
+@media (hover: none) {
+  .diary-card-actions { opacity: 1; }
+}
+/* 窄屏：年份和「本月第 N 篇」可以省掉，避免头部挤成两行 */
+@media (max-width: 560px) {
+  .diary-card-year, .diary-card-stat { display: none; }
+}
 
 /* ---------------- 状态样式 ---------------- */
 .todo-done { text-decoration: line-through; color: var(--text-light); }

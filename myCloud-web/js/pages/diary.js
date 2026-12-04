@@ -19,6 +19,8 @@
   const CARD_COLOR_COUNT = 8;
   /** 已展开的日记 id：加载更多重绘后仍保持展开 */
   const expandedIds = {};
+  /** 折叠显示的行数，必须与 layout.css 里 -webkit-line-clamp 的值一致 */
+  const CLAMP_LINES = 4;
 
   /** 用 id 做稳定散列：同一篇日记每次渲染颜色都一样，不会刷新变色；乘 5 让相邻 id 颜色跳得更开 */
   function colorClass(id) {
@@ -39,23 +41,70 @@
     return d ? WEEK_LABELS[d.getDay()] : '';
   }
 
+  /** 2026-11 -> { key: '2026-11', label: '2026 年 11 月' } */
+  function yearMonth(value) {
+    const d = toDate(value);
+    if (!d) return { key: 'unknown', label: '未知时间' };
+    const year = d.getFullYear();
+    const month = d.getMonth() + 1;
+    return { key: year + '-' + month, label: year + ' 年 ' + month + ' 月' };
+  }
+
+  /** 日期显示成「11月28日 14:23」（年份单独用浅色小字，窄屏隐藏） */
+  function dateText(value) {
+    const d = toDate(value);
+    if (!d) return '';
+    const pad = function (n) { return n < 10 ? '0' + n : '' + n; };
+    return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+
+  function yearText(value) {
+    const d = toDate(value);
+    return d ? d.getFullYear() + '年' : '';
+  }
+
+  /** 每个月内按时间正序编号：越早的「本月第 N 篇」越小 */
+  function monthOrdinalMap(items) {
+    const groups = {};
+    items.forEach(function (d) {
+      const key = yearMonth(d.createTime).key;
+      (groups[key] = groups[key] || []).push(d);
+    });
+    const map = {};
+    Object.keys(groups).forEach(function (key) {
+      groups[key]
+        .slice()
+        .sort(function (a, b) { return (toDate(a.createTime) || 0) - (toDate(b.createTime) || 0); })
+        .forEach(function (d, i) { map[d.id] = i + 1; });
+    });
+    return map;
+  }
+
   function renderList() {
     if (!state.items.length) {
       listEl.classList.add('is-empty');
       listEl.innerHTML = UI.emptyHTML('还没有日记，写下第一篇吧', '📔');
+      renderIndex();
       return;
     }
     listEl.classList.remove('is-empty');
+    const ordinals = monthOrdinalMap(state.items);
     listEl.innerHTML = state.items.map(function (d) {
       const isExpanded = !!expandedIds[d.id];
+      const ym = yearMonth(d.createTime);
+      const ordinal = ordinals[d.id];
       return '' +
-        '<div class="timeline-item">' +
+        '<div class="timeline-item" data-ym="' + ym.key + '">' +
           '<div class="diary-card ' + colorClass(d.id) + (isExpanded ? ' is-expanded' : '') + '" ' +
                'data-card="' + d.id + '">' +
             '<div class="diary-card-head">' +
               '<span class="diary-card-no">#' + d.id + '</span>' +
-              '<span class="diary-card-date">' + UI.escapeHtml(UI.formatTime(d.createTime)) + '</span>' +
-              '<span class="diary-card-week">' + weekLabel(d.createTime) + '</span>' +
+              '<span class="diary-card-date">' +
+                '<span class="diary-card-year">' + yearText(d.createTime) + '</span>' +
+                UI.escapeHtml(dateText(d.createTime)) + '</span>' +
+              '<span class="diary-card-week">' + weekLabel(d.createTime) +
+                (ordinal ? '<span class="diary-card-stat"> · 本月第 ' + ordinal + ' 篇</span>' : '') +
+              '</span>' +
             '</div>' +
             '<div class="diary-card-text">' + UI.escapeHtml(d.diary) + '</div>' +
             '<div class="diary-card-foot">' +
@@ -69,7 +118,51 @@
         '</div>';
     }).join('');
     markExpandable();
+    renderIndex();
   }
+
+  /* ---------------- 年月索引（点击定位到该月第一篇） ---------------- */
+  function renderIndex() {
+    const indexEl = $('diaryIndex');
+    if (!indexEl) return;
+    if (!state.items.length) {
+      indexEl.innerHTML = '';
+      return;
+    }
+
+    // 按列表顺序（时间倒序）去重，于是「最新月」的胶囊排在最前面
+    const groups = [];
+    const seen = {};
+    state.items.forEach(function (d) {
+      const ym = yearMonth(d.createTime);
+      if (seen[ym.key]) {
+        seen[ym.key].count++;
+        return;
+      }
+      seen[ym.key] = { key: ym.key, label: ym.label, count: 1 };
+      groups.push(seen[ym.key]);
+    });
+
+    indexEl.innerHTML = groups.map(function (g) {
+      return '<button class="diary-index-item" type="button" data-target="' + g.key + '">' +
+        g.label + '<span class="n">' + g.count + '</span></button>';
+    }).join('');
+  }
+
+  (function bindIndexClick() {
+    const indexEl = $('diaryIndex');
+    if (!indexEl) return;
+    indexEl.addEventListener('click', function (event) {
+      const chip = event.target.closest('[data-target]');
+      if (!chip) return;
+      const target = listEl.querySelector('[data-ym="' + chip.getAttribute('data-target') + '"]');
+      if (!target) return;
+      indexEl.querySelectorAll('.diary-index-item').forEach(function (btn) {
+        btn.classList.toggle('active', btn === chip);
+      });
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  })();
 
   /**
    * 内容超过 4 行才显示「展开全文」提示。
@@ -182,24 +275,72 @@
     if (card) toggleCard(card);
   });
 
+  /** 4 行折叠高度（像素），收起动画的终点 */
+  function clampHeight(text) {
+    const lineHeight = parseFloat(getComputedStyle(text).lineHeight);
+    return Math.round((isNaN(lineHeight) ? 23 : lineHeight) * CLAMP_LINES);
+  }
+
+  /** 展开：先把高度钉在 4 行，取消截断后量出全文高度，再过渡过去 */
+  function expandCard(card) {
+    const text = card.querySelector('.diary-card-text');
+    if (!text) return;
+    const start = text.offsetHeight;
+    text.style.height = start + 'px';
+    text.style.overflow = 'hidden';
+    card.classList.add('is-expanded');
+    const end = text.scrollHeight;
+    text.style.transition = 'height .26s ease';
+    void text.offsetHeight; // 强制 reflow，保证过渡从 start 开始
+    text.style.height = end + 'px';
+    card.setAttribute('data-animating', '1');
+    setTimeout(function () {
+      text.style.cssText = '';
+      card.removeAttribute('data-animating');
+    }, 320);
+  }
+
+  /** 收起：高度过渡到 4 行，动画结束再恢复 CSS 截断（这样省略号才出现） */
+  function collapseCard(card) {
+    const text = card.querySelector('.diary-card-text');
+    if (!text) return;
+    const start = text.offsetHeight;
+    const end = clampHeight(text);
+    text.style.height = start + 'px';
+    text.style.overflow = 'hidden';
+    text.style.transition = 'height .24s ease';
+    void text.offsetHeight;
+    text.style.height = end + 'px';
+    card.setAttribute('data-animating', '1');
+    setTimeout(function () {
+      card.classList.remove('is-expanded');
+      text.style.cssText = '';
+      card.removeAttribute('data-animating');
+    }, 280);
+  }
+
   function toggleCard(card) {
+    if (card.getAttribute('data-animating') === '1') return; // 动画进行中忽略重复点击
+
     const id = card.getAttribute('data-card');
     const wasExpanded = card.classList.contains('is-expanded');
     // 内容不到 4 行：点了也看不出变化，直接忽略（避免卡片被无意义地"点开"）
     if (!wasExpanded && !card.classList.contains('has-more')) return;
 
-    const expanded = card.classList.toggle('is-expanded');
-    if (expanded) {
+    const toggle = card.querySelector('.diary-card-toggle');
+    if (wasExpanded) {
+      delete expandedIds[id];
+      collapseCard(card);
+      // 收起后若仍然超过 4 行，继续保留「展开全文」提示
+      const text = card.querySelector('.diary-card-text');
+      if (text && text.scrollHeight - clampHeight(text) > 2) card.classList.add('has-more');
+      if (toggle) toggle.textContent = '展开全文';
+    } else {
       expandedIds[id] = true;
       card.classList.remove('has-more');
-    } else {
-      delete expandedIds[id];
-      // 收起后重新判断是否需要「展开全文」提示
-      const text = card.querySelector('.diary-card-text');
-      if (text && text.scrollHeight - text.clientHeight > 2) card.classList.add('has-more');
+      expandCard(card);
+      if (toggle) toggle.textContent = '收起';
     }
-    const toggle = card.querySelector('.diary-card-toggle');
-    if (toggle) toggle.textContent = expanded ? '收起' : '展开全文';
   }
 
   $('btnRefresh').addEventListener('click', function () { load(true); });
