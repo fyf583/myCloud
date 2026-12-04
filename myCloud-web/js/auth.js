@@ -295,7 +295,7 @@
         '<span class="topbar-notice-text" id="topbarNoticeText" title="' + UI.escapeHtml(first) + '">' +
           UI.escapeHtml(first) + '</span>' +
       '</span>' +
-      '<button class="topbar-notice-edit" id="btnNoticeEdit" type="button" title="编辑公告" aria-label="编辑公告">✎</button>' +
+      '<button class="topbar-notice-edit" id="btnNoticeEdit" type="button" data-owner title="编辑公告" aria-label="编辑公告">✎</button>' +
     '</div>';
   }
 

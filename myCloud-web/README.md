@@ -226,7 +226,7 @@ Auth.initSideDock('note');                   // 左侧抽屉，当前模块高�
 **改动任意 css/js 后，必须把 9 个 html 的版本号一起 bump**，否则只改了 `layout.css`
 却只有部分页面换版本号，其余页面会继续读浏览器缓存里的旧样式。
 
-当前统一版本：`?v=20261204f`
+当前统一版本：`?v=20261204g`
 
 批量修改（PowerShell，避免写 BOM）：
 
@@ -235,7 +235,7 @@ cd D:\myProject\myCloud\myCloud\myCloud-web
 Get-ChildItem *.html | ForEach-Object {
   $p = $_.FullName
   $t = [IO.File]::ReadAllText($p)
-  $n = [Text.RegularExpressions.Regex]::Replace($t, '\?v=[0-9A-Za-z]+', '?v=20261204f')
+  $n = [Text.RegularExpressions.Regex]::Replace($t, '\?v=[0-9A-Za-z]+', '?v=20261204g')
   [IO.File]::WriteAllText($p, $n, (New-Object Text.UTF8Encoding($false)))
 }
 ```

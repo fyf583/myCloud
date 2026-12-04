@@ -171,6 +171,10 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
 
         boolean readOnly = HttpMethod.GET.equals(method) || HttpMethod.HEAD.equals(method);
         if (readOnly) {
+            // 首页资料卡固定显示站长资料，游客也能拿（公开接口）
+            if ("/user/owner".equals(path)) {
+                return Access.PUBLIC;
+            }
             if (path.startsWith("/user/")) {
                 return Access.LOGIN;        // 个人资料
             }

@@ -45,17 +45,34 @@
     }
   }
 
-  // 先用 localStorage 缓存渲染（不闪），再异步拉取最新资料
-  renderProfile(Auth.getUser());
-  Auth.loadMe().then(renderProfile);
+  // 资料卡固定显示「站长」的资料：游客和其他账号登录后看到的都是同一个人
+  // 先渲染缓存避免闪烁，再异步拉公开接口 /user/owner（不需要登录）
+  const OWNER_CACHE_KEY = 'mycloud_owner_profile';
+  function readOwnerCache() {
+    try { return JSON.parse(localStorage.getItem(OWNER_CACHE_KEY) || 'null'); } catch (e) { return null; }
+  }
+  function fetchOwnerProfile() {
+    return Http.get(CONFIG.API.user + '/owner', { auth: false, silent: true }).then(function (u) {
+      try { localStorage.setItem(OWNER_CACHE_KEY, JSON.stringify(u || {})); } catch (e) { /* 隐私模式忽略 */ }
+      renderProfile(u);
+    });
+  }
 
-  // 顶栏「修改个人信息」保存后同步刷新资料卡
-  window.addEventListener('mycloud:user-updated', function (event) {
-    renderProfile(event.detail || Auth.getUser());
+  renderProfile(readOwnerCache() || Auth.getUser());
+  fetchOwnerProfile().catch(function () { /* 拿不到就保持缓存，不打断页面 */ });
+
+  // 站长改完个人信息后刷新资料卡
+  window.addEventListener('mycloud:user-updated', function () {
+    fetchOwnerProfile().catch(function () {});
   });
 
   avatarBox.addEventListener('click', function () {
     if (avatarBox.classList.contains('uploading')) return;
+    // 资料卡固定显示站长，头像也只有站长能改
+    if (!Auth.isOwner()) {
+      UI.toast('仅站长可修改头像', 'warning');
+      return;
+    }
     fileInput.click();
   });
 

@@ -41,6 +41,15 @@ public class UserController {
         return Result.success(userService.getMe());
     }
 
+    /**
+     * 站长的公开资料（游客可见）：首页资料卡固定显示站长，不随登录账号变化。
+     * 注意路径必须精确匹配 /user/owner，网关对它单独放行。
+     */
+    @GetMapping("/owner")
+    public Result<UserDTO> ownerProfile() {
+        return Result.success(userService.getOwnerProfile());
+    }
+
     /** 上传头像 */
     @PostMapping(value = "/me/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Result<String> uploadAvatar(@RequestParam("file") MultipartFile file) {

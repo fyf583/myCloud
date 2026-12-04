@@ -101,6 +101,22 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    public UserDTO getOwnerProfile() {
+        User user = loginMapper.selectUserById(ownerUserId);
+        if (user == null) {
+            throw new UserException("站长账号不存在");
+        }
+        UserDTO dto = new UserDTO();
+        dto.setId(user.getId());
+        dto.setUsername(user.getUsername());
+        dto.setEmail(user.getEmail());
+        dto.setBio(user.getBio());
+        dto.setAvatar(getAvatar(user.getId()));
+        dto.setOwner(true);
+        return dto;
+    }
+
+    @Override
     public void updateBio(String bio) {
         Long userId = currentUserId();
         String value = bio == null ? "" : bio.trim();

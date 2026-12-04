@@ -11,6 +11,9 @@ public interface UserService {
     /** 当前用户资料（含头像） */
     UserDTO getMe();
 
+    /** 站长的公开资料（游客可见，首页资料卡用） */
+    UserDTO getOwnerProfile();
+
     /** 上传/覆盖头像，返回可直接给 &lt;img src&gt; 使用的 data URL */
     String uploadAvatar(MultipartFile file);
 
