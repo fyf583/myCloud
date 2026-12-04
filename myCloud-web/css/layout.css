@@ -1239,6 +1239,75 @@ input[type="file"]::file-selector-button:hover {
 .timeline-date { font-size: 12px; color: var(--text-light); }
 .timeline-text { margin-top: 4px; white-space: pre-wrap; word-break: break-word; }
 
+/* ---------------- 日记卡片（时间线内的小卡片：默认 4 行，点击展开） ---------------- */
+/* 颜色由 diary.js 按日记 id 取模固定（刷新不变），浅色背景 + 同色系左侧色条 */
+.diary-card {
+  --card-bg: #fff;
+  --card-accent: var(--primary);
+  position: relative;
+  padding: 12px 14px;
+  border: 1px solid rgba(15, 23, 42, .06);
+  border-left: 3px solid var(--card-accent);
+  border-radius: 12px;
+  background: var(--card-bg);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+  cursor: pointer;
+  transition: transform .16s ease, box-shadow .16s ease;
+}
+.diary-card:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(15, 23, 42, .08); }
+/* 内容不到 4 行的卡片点了没有反应，光标也恢复成普通样式，避免误导 */
+.diary-card:not(.has-more):not(.is-expanded) { cursor: default; }
+
+/* 圈圈与卡片头部文字对齐；只作用于日记页，相册 / 文件的时间线不受影响 */
+#diaryList .timeline-item::before { top: 17px; }
+
+/* 浅色系配色：粉 / 蓝 / 黄 / 绿 / 红 / 紫 / 青 / 橙 */
+.diary-card.c1 { --card-bg: #fdf2f8; --card-accent: #f472b6; }
+.diary-card.c2 { --card-bg: #eff6ff; --card-accent: #60a5fa; }
+.diary-card.c3 { --card-bg: #fefce8; --card-accent: #facc74; }
+.diary-card.c4 { --card-bg: #f0fdf4; --card-accent: #4ade80; }
+.diary-card.c5 { --card-bg: #fef2f2; --card-accent: #f87171; }
+.diary-card.c6 { --card-bg: #f5f3ff; --card-accent: #a78bfa; }
+.diary-card.c7 { --card-bg: #ecfeff; --card-accent: #22d3ee; }
+.diary-card.c8 { --card-bg: #fff7ed; --card-accent: #fb923c; }
+
+.diary-card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.diary-card-no {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .85);
+  border: 1px solid rgba(15, 23, 42, .06);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-sub);
+}
+.diary-card-date { font-size: 12px; color: var(--text-sub); }
+.diary-card-week { margin-left: auto; font-size: 12px; color: var(--text-light); }
+
+/* 折叠：只显示 4 行，超出的用省略号 */
+.diary-card-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.7;
+  color: var(--text);
+}
+.diary-card.is-expanded .diary-card-text {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+}
+
+.diary-card-foot { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.diary-card-toggle { display: none; font-size: 12px; color: var(--primary-dark); user-select: none; }
+.diary-card.has-more .diary-card-toggle { display: inline; }
+/* 展开后一定给一个「收起」，否则长文里没有可点的提示 */
+.diary-card.is-expanded .diary-card-toggle { display: inline; }
+.diary-card-actions { display: flex; gap: 2px; margin-left: auto; }
+
 /* ---------------- 状态样式 ---------------- */
 .todo-done { text-decoration: line-through; color: var(--text-light); }
 .meta-tag {

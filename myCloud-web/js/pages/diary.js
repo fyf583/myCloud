@@ -13,6 +13,32 @@
 
   const state = { items: [], cursorId: null, cursorTime: null, hasMore: true, loading: false };
 
+  /* ---------------- 卡片渲染（保留时间线圆点） ---------------- */
+  const WEEK_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  /** 浅色系配色数量，与 layout.css 里的 .diary-card.c1..c8 对应 */
+  const CARD_COLOR_COUNT = 8;
+  /** 已展开的日记 id：加载更多重绘后仍保持展开 */
+  const expandedIds = {};
+
+  /** 用 id 做稳定散列：同一篇日记每次渲染颜色都一样，不会刷新变色；乘 5 让相邻 id 颜色跳得更开 */
+  function colorClass(id) {
+    const n = Number(id);
+    const seed = isNaN(n) ? String(id || '').length : n;
+    return 'c' + (((seed * 5) % CARD_COLOR_COUNT) + 1);
+  }
+
+  /** 后端时间是 "2026-11-28T14:23:05"（无时区），按本地时间解析即可 */
+  function toDate(value) {
+    if (!value) return null;
+    const d = new Date(String(value).replace(' ', 'T'));
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  function weekLabel(value) {
+    const d = toDate(value);
+    return d ? WEEK_LABELS[d.getDay()] : '';
+  }
+
   function renderList() {
     if (!state.items.length) {
       listEl.classList.add('is-empty');
@@ -21,18 +47,44 @@
     }
     listEl.classList.remove('is-empty');
     listEl.innerHTML = state.items.map(function (d) {
+      const isExpanded = !!expandedIds[d.id];
       return '' +
         '<div class="timeline-item">' +
-          '<div class="list-item-main" style="align-items:flex-start">' +
-            '<div class="timeline-text" style="flex:1;min-width:0">' + UI.escapeHtml(d.diary) + '</div>' +
-            '<div style="display:flex;gap:2px;flex-shrink:0">' +
-              '<button class="btn-text btn-sm" data-edit="' + d.id + '" type="button">编辑</button>' +
-              '<button class="btn-text danger btn-sm" data-del="' + d.id + '" type="button">删除</button>' +
+          '<div class="diary-card ' + colorClass(d.id) + (isExpanded ? ' is-expanded' : '') + '" ' +
+               'data-card="' + d.id + '">' +
+            '<div class="diary-card-head">' +
+              '<span class="diary-card-no">#' + d.id + '</span>' +
+              '<span class="diary-card-date">' + UI.escapeHtml(UI.formatTime(d.createTime)) + '</span>' +
+              '<span class="diary-card-week">' + weekLabel(d.createTime) + '</span>' +
+            '</div>' +
+            '<div class="diary-card-text">' + UI.escapeHtml(d.diary) + '</div>' +
+            '<div class="diary-card-foot">' +
+              '<span class="diary-card-toggle">' + (isExpanded ? '收起' : '展开全文') + '</span>' +
+              '<span class="diary-card-actions">' +
+                '<button class="btn-text btn-sm" data-edit="' + d.id + '" type="button">编辑</button>' +
+                '<button class="btn-text danger btn-sm" data-del="' + d.id + '" type="button">删除</button>' +
+              '</span>' +
             '</div>' +
           '</div>' +
-          '<div class="list-item-meta">#' + d.id + ' · ' + UI.escapeHtml(UI.formatTime(d.createTime)) + '</div>' +
         '</div>';
     }).join('');
+    markExpandable();
+  }
+
+  /**
+   * 内容超过 4 行才显示「展开全文」提示。
+   * 必须在插入 DOM 之后量：折叠状态下 scrollHeight 是全文高度、clientHeight 是 4 行高度。
+   */
+  function markExpandable() {
+    listEl.querySelectorAll('.diary-card').forEach(function (card) {
+      if (card.classList.contains('is-expanded')) return;
+      const text = card.querySelector('.diary-card-text');
+      if (text && text.scrollHeight - text.clientHeight > 2) {
+        card.classList.add('has-more');
+      } else {
+        card.classList.remove('has-more');
+      }
+    });
   }
 
   function renderMore(mode) {
@@ -92,6 +144,7 @@
         if (!text) { UI.toast('日记内容不能为空', 'warning'); return false; }
         if (isEdit) {
           await Http.post(CONFIG.API.diary + '/' + diary.id, { id: diary.id, diary: text });
+          delete expandedIds[diary.id];
         } else {
           await Http.post(CONFIG.API.diary, { diary: text });
         }
@@ -118,10 +171,36 @@
       if (!ok) return;
       await Http.post(CONFIG.API.diary + '/rm/' + id);
       UI.toast('删除成功', 'success');
+      delete expandedIds[id];
       state.items = state.items.filter(function (d) { return String(d.id) !== String(id); });
       renderList();
+      return;
     }
+
+    // 没点到按钮：点击卡片切换「展开全文 / 收起」
+    const card = event.target.closest('.diary-card');
+    if (card) toggleCard(card);
   });
+
+  function toggleCard(card) {
+    const id = card.getAttribute('data-card');
+    const wasExpanded = card.classList.contains('is-expanded');
+    // 内容不到 4 行：点了也看不出变化，直接忽略（避免卡片被无意义地"点开"）
+    if (!wasExpanded && !card.classList.contains('has-more')) return;
+
+    const expanded = card.classList.toggle('is-expanded');
+    if (expanded) {
+      expandedIds[id] = true;
+      card.classList.remove('has-more');
+    } else {
+      delete expandedIds[id];
+      // 收起后重新判断是否需要「展开全文」提示
+      const text = card.querySelector('.diary-card-text');
+      if (text && text.scrollHeight - text.clientHeight > 2) card.classList.add('has-more');
+    }
+    const toggle = card.querySelector('.diary-card-toggle');
+    if (toggle) toggle.textContent = expanded ? '收起' : '展开全文';
+  }
 
   $('btnRefresh').addEventListener('click', function () { load(true); });
 
