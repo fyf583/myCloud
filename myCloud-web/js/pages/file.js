@@ -59,7 +59,7 @@
               '<div class="timeline-sub">' + UI.escapeHtml(f.description || '—') + ' · ' + formatSize(f.size) + '</div>' +
             '</div>' +
             '<div class="timeline-actions">' +
-              '<button class="btn-text btn-sm" data-download="' + f.id + '" type="button">下载</button>' +
+              '<button class="btn-text btn-sm" data-download="' + f.id + '" type="button" data-login-only>下载</button>' +
               '<button class="btn-text danger btn-sm" data-del="' + f.id + '" type="button">删除</button>' +
             '</div>' +
           '</div>' +
@@ -150,15 +150,31 @@
     if (downloadBtn) {
       const id = downloadBtn.getAttribute('data-download');
       try {
+        // 1) 先拿下载信息（相对网关的地址 + 文件名），这一步走 Http 会自动带 token
         const data = await Http.get(CONFIG.API.file + '/' + id);
         const url = absoluteUrl(data && data.url);
         if (!url) return UI.toast('下载地址为空', 'warning');
+
+        // 2) 文件流本身也要带 token：<a href> 无法携带请求头，所以用 fetch 拿 blob 再触发保存
+        const token = localStorage.getItem(CONFIG.TOKEN_KEY);
+        const res = await fetch(url, { headers: token ? { token: token } : {} });
+        if (res.status === 401) {
+          UI.toast('请先登录后再下载', 'warning');
+          setTimeout(function () { location.href = 'index.html'; }, 800);
+          return;
+        }
+        if (res.status === 403) return UI.toast('没有下载权限', 'warning');
+        if (!res.ok) return UI.toast('下载失败（HTTP ' + res.status + '）', 'error');
+
+        const blob = await res.blob();
+        const objectUrl = URL.createObjectURL(blob);
         const a = document.createElement('a');
-        a.href = url;
+        a.href = objectUrl;
         a.download = (data && data.fileName) || '';
-        a.target = '_blank';
-        a.rel = 'noopener';
+        document.body.appendChild(a);
         a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(objectUrl); }, 1000);
       } catch (e) { /* 已 toast */ }
       return;
     }

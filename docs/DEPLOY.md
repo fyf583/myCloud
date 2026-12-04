@@ -277,3 +277,66 @@ firewall-cmd --permanent --add-port=8080/tcp
 firewall-cmd --reload
 ```
 
+## 八、权限与封号
+
+### 角色
+
+| 角色 | 能做什么 |
+|---|---|
+| 游客（未登录） | 浏览全部内容 |
+| 任意登录用户 | + 发留言 + 下载文件 |
+| 站长（`MYCLOUD_OWNER_USER_ID`，默认 1） | 全部写操作、公告、搜索运维 |
+
+网关 `AuthGlobalFilter` 的规则（精确匹配，不能用前缀）：
+
+```text
+公开      /auth/login /auth/register /auth/captcha、/album/file/**、GET /actuator/health
+游客可读  其余所有 GET（除 /user/**、/file/download/**、/search/admin**）
+登录可写  POST /message（精确）、GET /file/download/**、/auth/logout、GET /user/**
+站长      其余所有 POST（增删改、上传、公告、/search/admin**、/user/ban/**）
+```
+
+> 注意：`POST /message/{id}`（删留言）和 `POST /message/notice`（改公告）**必须**是站长权限，
+> 规则写成 `startsWith("/message")` 会把它们一起放行。
+
+### 封号 / 解封
+
+推荐用接口（站长登录后带 token，经 Nginx）：
+
+```bash
+curl -X POST -H "token: <你的 token>" http://8.159.153.172:8080/api/user/ban/2
+curl -X POST -H "token: <你的 token>" http://8.159.153.172:8080/api/user/unban/2
+```
+
+接口会同时做两件事：`status = 2` + `DEL login:token:2`，**已登录的 token 立刻失效**。
+
+直接改库也行，但**必须手动删会话**，否则 token 在过期前仍然有效：
+
+```sql
+UPDATE my_cloud.user SET status = 2 WHERE id = 2;
+```
+
+```bash
+redis-cli DEL login:token:2
+```
+
+> 登录 SQL 自带 `status = 1`，所以封号后这个号再也登不进来。
+
+### 查「留言是谁发的」
+
+```sql
+SELECT m.id, m.message, m.user_id, u.username, m.create_time
+FROM message m LEFT JOIN user u ON u.id = m.user_id
+ORDER BY m.create_time DESC;
+```
+
+`user_id` 为 NULL 的是游客留言（游客没有账号，只能靠 IP 层限流）。
+
+### 已加固项（本机 / 服务器）
+
+- JWT 密钥：`secrets/local.env` 里的 `MYCLOUD_JWT_SECRET`（不再使用源码里的默认值；**改密钥会让所有 token 失效，需要重新登录**）
+- SSH：`PasswordAuthentication no` + `PermitRootLogin prohibit-password`（只允许密钥登录）
+- Nginx：`server_tokens off`
+- 登录失败计数按「IP + 用户名」，别人试错不会锁住站长账号
+```
+

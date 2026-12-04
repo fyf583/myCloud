@@ -53,10 +53,13 @@ public class LoginServiceImpl implements LoginService {
      * @param loginDTO 账号密码登录
      * @return 返回token
      */
-    public String login(LoginDTO loginDTO) {
+    public String login(LoginDTO loginDTO, String clientIp) {
         String username = loginDTO.getUsername() == null ? "" : loginDTO.getUsername().trim();
         String password = loginDTO.getPassword();
-        String failKey = RedisKeys.LOGIN_FAIL_PREFIX + username;
+        // 失败计数按「IP + 用户名」分开记：别人在别的 IP 上试错不会把站长的号锁住，
+        // 你自己换网络（教室 / 热点）就是一份新的计数，完全不受影响。
+        String ipPart = (clientIp == null || clientIp.isBlank()) ? "unknown" : clientIp.trim();
+        String failKey = RedisKeys.LOGIN_FAIL_PREFIX + ipPart + ":" + username;
 
         // 失败次数达上限直接拒绝：不再查库/比对密码，避免暴力破解拖慢数据库
         if (isLoginLocked(failKey)) {

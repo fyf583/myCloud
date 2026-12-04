@@ -1,6 +1,10 @@
 server:
   port: 8080
 
+# 站长（owner）用户 id：只有这个账号能执行写操作 / 运维接口，其余登录用户只能看 + 发留言
+mycloud:
+  owner-user-id: ${MYCLOUD_OWNER_USER_ID:1}
+
 spring:
   application:
     name: mycloud-gateway-service

@@ -1349,7 +1349,22 @@ input[type="file"]::file-selector-button:hover {
   .diary-card-year, .diary-card-stat { display: none; }
 }
 
-/* ---------------- 状态样式 ---------------- */
+/* ---------------- 角色控制：游客 / 非站长隐藏写操作 ---------------- */
+/* 站长专属：新增、上传、公告编辑等（列表里的 data-edit / data-del 也一并隐藏） */
+body:not(.is-owner) [data-owner],
+body:not(.is-owner) [data-edit],
+body:not(.is-owner) [data-del],
+body:not(.is-owner) [data-done],
+body:not(.is-owner) [data-undo] {
+  display: none !important;
+}
+/* 登录即可用（文件下载、发留言） */
+body.is-guest [data-login-only] {
+  display: none !important;
+}
+/* 游客看到的「登录后可用」提示，默认不显示 */
+.guest-login-hint { display: none !important; }
+body.is-guest .guest-login-hint { display: inline-flex !important; }
 .todo-done { text-decoration: line-through; color: var(--text-light); }
 .meta-tag {
   display: inline-block;

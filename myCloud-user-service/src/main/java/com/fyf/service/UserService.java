@@ -19,4 +19,10 @@ public interface UserService {
 
     /** 修改个人介绍（≤200 字，空值表示清空） */
     void updateBio(String bio);
+
+    /** 封号：status=2 并删除 Redis 会话（仅站长，网关已拦截） */
+    void banUser(Long userId);
+
+    /** 解封：status=1 */
+    void unbanUser(Long userId);
 }

@@ -80,9 +80,16 @@
     }
 
     if (res.status === 401) {
-      if (!opts.silent) UI.toast('登录已过期，请重新登录', 'warning');
-      redirectToLogin();
+      if (!opts.silent) UI.toast('请先登录', 'warning');
+      // 游客浏览公开内容时不应该被踢回登录页，只有「需要登录」的调用方才会跳转
+      if (!opts.skipAuthRedirect) redirectToLogin();
       throw new Error('UNAUTHORIZED');
+    }
+
+    // 403：登录了但不是站长（写操作）
+    if (res.status === 403) {
+      if (!opts.silent) UI.toast('仅站长可操作', 'warning');
+      throw new Error('FORBIDDEN');
     }
 
     let json = null;

@@ -19,5 +19,9 @@ public interface LoginMapper {
     @Update("update user set bio=#{bio}, update_time=now() where id=#{id} and status=1")
     int updateUserBio(@Param("id") Long id, @Param("bio") String bio);
 
+    /** 修改用户状态（1 正常 / 2 锁定），封号用 */
+    @Update("update user set status=#{status}, update_time=now() where id=#{userId}")
+    int updateUserStatus(@Param("userId") Long userId, @Param("status") Integer status);
+
     int insertUser(User user);
 }

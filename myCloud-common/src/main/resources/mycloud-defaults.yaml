@@ -57,6 +57,8 @@ management:
 # JWT 密钥：留空则用 myCloud-common 里的内置默认值；
 # 生产环境通过环境变量 MYCLOUD_JWT_SECRET 或 Nacos 覆盖（网关与 user-service 必须一致）
 mycloud:
+  # 站长用户 id：只有这个账号能执行写操作（网关 403 + 前端隐藏按钮），其余登录用户只能浏览 + 发留言
+  owner-user-id: ${MYCLOUD_OWNER_USER_ID:1}
   jwt:
     secret: ${MYCLOUD_JWT_SECRET:}
   # 搜索事件开关：默认关闭，开启后业务写操作会向 RabbitMQ 发事件

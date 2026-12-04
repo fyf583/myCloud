@@ -4,6 +4,7 @@ import com.fyf.dto.LoginDTO;
 import com.fyf.dto.RegisterDTO;
 import com.fyf.service.LoginService;
 import com.fyf.vo.CaptchaVO;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,8 +19,12 @@ public class LoginController {
     private LoginService loginService;
 
     @PostMapping("/login")
-    public Result<String> login(@Valid @RequestBody LoginDTO loginDTO) {
-        String token = loginService.login(loginDTO);
+    public Result<String> login(@Valid @RequestBody LoginDTO loginDTO,
+                                @RequestHeader(value = "X-Real-IP", required = false) String realIp,
+                                HttpServletRequest request) {
+        // Nginx 用 $remote_addr 覆盖写入 X-Real-IP，可信；本机直连时取 remoteAddr
+        String ip = (realIp == null || realIp.isBlank()) ? request.getRemoteAddr() : realIp.trim();
+        String token = loginService.login(loginDTO, ip);
         return Result.success(token);
     }
 

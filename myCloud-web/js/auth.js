@@ -47,9 +47,10 @@
     return '<img class="avatar-img" src="' + UI.escapeHtml(url) + '" alt="" onerror="this.remove()">' + fallback;
   }
 
-  /** 拉取当前用户资料（username / email / avatar），失败静默，不阻塞页面渲染 */
+  /** 拉取当前用户资料（username / email / avatar / owner），游客直接跳过不请求 */
   async function loadMe() {
     const cached = getUser() || {};
+    if (!isLogin()) return cached;
     try {
       const data = await Http.get(C.API.user + '/me', { silent: true });
       if (!data) return cached;
@@ -58,7 +59,8 @@
         username: data.username || cached.username,
         email: data.email || '',
         bio: data.bio || '',
-        avatar: data.avatar || ''
+        avatar: data.avatar || '',
+        owner: !!data.owner
       });
     } catch (e) {
       return cached;
@@ -115,13 +117,24 @@
     location.href = pageUrl('index.html');
   }
 
-  /** 页面守卫：未登录跳回登录页 */
+  /**
+   * 页面守卫：现在任何人都能浏览（只读），写操作由网关按角色拒绝。
+   * 保留方法名是为了兼容各页面已有的 `if (!Auth.requireLogin()) return;` 写法。
+   */
   function requireLogin() {
-    if (!isLogin()) {
-      location.replace(pageUrl('index.html'));
-      return false;
-    }
     return true;
+  }
+
+  /** 是否站长（/user/me 返回的 owner 字段，仅用于前端隐藏按钮，最终以后端 403 为准） */
+  function isOwner() {
+    const user = getUser() || {};
+    return !!user.owner;
+  }
+
+  /** 给 body 打标记，CSS 用它隐藏游客/非站长的写操作按钮 */
+  function applyRoleClass() {
+    document.body.classList.toggle('is-guest', !isLogin());
+    document.body.classList.toggle('is-owner', isLogin() && isOwner());
   }
 
   /* ---------------- 模块清单 ---------------- */
@@ -703,18 +716,23 @@
           'placeholder="搜索全部内容" autocomplete="off" aria-label="搜索全部内容">' +
       '</form>' +
       '<div class="topbar-right">' +
-        '<div class="user-menu" id="userMenu">' +
-          '<button class="user-chip" id="userMenuToggle" type="button" aria-haspopup="true" aria-expanded="false">' +
-            '<span class="avatar">' + avatarInner(avatarSrc(user.avatar), name) + '</span>' +
-            '<span class="user-name">' + UI.escapeHtml(name) + '</span>' +
-            '<span class="user-caret">▾</span>' +
-          '</button>' +
-          '<div class="user-menu-panel" role="menu">' +
-            '<button class="user-menu-item" id="btnEditProfile" type="button">修改个人信息</button>' +
-            '<button class="user-menu-item danger" id="btnLogout" type="button">退出</button>' +
-          '</div>' +
-        '</div>' +
+        (isLogin()
+          ? '<div class="user-menu" id="userMenu">' +
+              '<button class="user-chip" id="userMenuToggle" type="button" aria-haspopup="true" aria-expanded="false">' +
+                '<span class="avatar">' + avatarInner(avatarSrc(user.avatar), name) + '</span>' +
+                '<span class="user-name">' + UI.escapeHtml(name) + '</span>' +
+                '<span class="user-caret">▾</span>' +
+              '</button>' +
+              '<div class="user-menu-panel" role="menu">' +
+                '<button class="user-menu-item" id="btnEditProfile" type="button">修改个人信息</button>' +
+                '<button class="user-menu-item danger" id="btnLogout" type="button">退出</button>' +
+              '</div>' +
+            '</div>'
+          : '<a class="btn btn-primary btn-sm" id="btnGoLogin" href="' + pageUrl('index.html') + '">登录</a>') +
       '</div>';
+
+    // 游客 / 非站长：隐藏写操作按钮（CSS 依赖 body 上的 is-guest / is-owner）
+    applyRoleClass();
 
     const btn = document.getElementById('btnLogout');
     if (btn) btn.addEventListener('click', function () { logout(); });
@@ -813,6 +831,8 @@
   window.Auth = {
     getToken: getToken,
     isLogin: isLogin,
+    isOwner: isOwner,
+    applyRoleClass: applyRoleClass,
     getUser: getUser,
     setUser: setUser,
     updateUser: updateUser,

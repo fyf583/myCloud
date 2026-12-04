@@ -18,4 +18,10 @@ public class UserDTO {
 
     /** 头像：data URL（存 Redis），没有头像时为 null，前端降级显示账号首字母 */
     private String avatar;
+
+    /**
+     * 是否站长：true 时前端才显示写操作按钮。
+     * 注意这只是前端展示用的提示，真正的权限由网关 403 控制。
+     */
+    private Boolean owner;
 }

@@ -3,12 +3,14 @@ package com.fyf.service.impl;
 import com.fyf.constant.RedisKeys;
 import com.fyf.dto.UserDTO;
 import com.fyf.entity.User;
+import com.fyf.enums.UserStatusEnum;
 import com.fyf.exception.UserException;
 import com.fyf.mapper.LoginMapper;
 import com.fyf.service.UserService;
 import com.fyf.util.UserContext;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -32,6 +34,10 @@ import java.util.Set;
 @Service
 @Slf4j
 public class UserServiceImpl implements UserService {
+
+    /** 站长用户 id：与网关保持一致（环境变量 MYCLOUD_OWNER_USER_ID），只用于 /user/me 的 owner 标记 */
+    @Value("${mycloud.owner-user-id:1}")
+    private Long ownerUserId;
 
     /** 头像在 Redis 中的 key 前缀（统一维护在 common 的 RedisKeys） */
     public static final String AVATAR_KEY_PREFIX = RedisKeys.USER_AVATAR_PREFIX;
@@ -65,7 +71,33 @@ public class UserServiceImpl implements UserService {
         dto.setEmail(user.getEmail());
         dto.setBio(user.getBio());
         dto.setAvatar(getAvatar(userId));
+        dto.setOwner(ownerUserId != null && ownerUserId.equals(user.getId()));
         return dto;
+    }
+
+    @Override
+    public void banUser(Long userId) {
+        if (userId == null) {
+            throw new UserException("用户 id 不能为空");
+        }
+        if (ownerUserId != null && ownerUserId.equals(userId)) {
+            throw new UserException("不能封禁站长账号");
+        }
+        if (loginMapper.updateUserStatus(userId, UserStatusEnum.LOCKED.getCode()) != 1) {
+            throw new UserException("用户不存在");
+        }
+        // 关键：删掉 Redis 会话，已登录的 token 立刻失效（登录 SQL 带 status=1，之后也登不进来）
+        stringRedisTemplate.delete(RedisKeys.LOGIN_TOKEN_PREFIX + userId);
+    }
+
+    @Override
+    public void unbanUser(Long userId) {
+        if (userId == null) {
+            throw new UserException("用户 id 不能为空");
+        }
+        if (loginMapper.updateUserStatus(userId, UserStatusEnum.NORMAL.getCode()) != 1) {
+            throw new UserException("用户不存在");
+        }
     }
 
     @Override

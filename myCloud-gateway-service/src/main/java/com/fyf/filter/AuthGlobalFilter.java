@@ -4,6 +4,7 @@ import com.fyf.constant.RedisKeys;
 import com.fyf.util.JwtUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -20,14 +21,22 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
- * 网关统一鉴权，分三步：
+ * 网关统一鉴权（三级权限），在 JWT + Redis 会话校验的基础上按路径分级：
+ * <pre>
+ * 角色      能做
+ * ---------------------------------------------------------------
+ * 游客      所有查看类 GET（留言/笔记/日记/相册/文件/歌单/日程/搜索）
+ *           以及 /album/file/**（&lt;img&gt; 带不了 token）
+ * 登录用户  + GET /user/**、GET /file/download/**（下载）、POST /message（发留言）
+ * 站长      + 其余所有写操作、/search/admin/**、封号接口
+ * </pre>
+ * 校验顺序：
  * <ol>
  *   <li>校验 token 的 JWT 签名与有效期；</li>
- *   <li>校验 Redis 里的会话：{@code login:token:{userId}} 必须与请求 token 完全一致。
- *       退出登录会删除该 key，重新登录会覆盖成新 token，因此旧 token 会立即失效；</li>
- *   <li>解析出 userId 后以 {@code X-User-Id} 透传给下游服务。</li>
+ *   <li>校验 Redis 会话 {@code login:token:{userId}}：登出 / 换设备 / 封号后旧 token 立即失效；</li>
+ *   <li>按 {@link Access} 判断是否满足；通过后把 userId 以 {@code X-User-Id} 透传给下游。</li>
  * </ol>
- * 注意：先删掉客户端自带的 {@code X-User-Id} 再写入网关解析出的值，防止伪造用户身份。
+ * 注意：任何放行都会先删掉客户端自带的 {@code X-User-Id}，只有 token 校验通过才写入真实值，防止伪造。
  */
 @Component
 public class AuthGlobalFilter implements GlobalFilter, Ordered {
@@ -41,54 +50,73 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
     private static final String MSG_TOKEN_INVALID = "token 无效或已过期";
     private static final String MSG_SESSION_EXPIRED = "登录状态已失效，请重新登录";
     private static final String MSG_REDIS_DOWN = "鉴权服务暂不可用，请稍后重试";
+    private static final String MSG_NOT_OWNER = "仅站长可操作";
 
-    private static final List<String> EXCLUDE_PATH = List.of(
+    /** 请求需要的身份等级 */
+    private enum Access {
+        /** 游客可访问（查看类 GET、图片） */
+        PUBLIC,
+        /** 任意登录用户（个人资料、下载、发留言、登出） */
+        LOGIN,
+        /** 仅站长（写操作、搜索运维接口） */
+        OWNER
+    }
+
+    /** 完全公开：登录 / 注册 / 验证码（无需 token） */
+    private static final List<String> PUBLIC_EXACT = List.of(
             "/auth/login",
             "/auth/register",
-            "/auth/captcha",
-            // 相册图片静态访问：浏览器 <img> 标签无法携带 token 请求头，
-            // 因此该前缀放行（文件名是 UUID，不可枚举）
-            "/album/file/",
-            // 文件下载：浏览器 <a download> 无法携带 token 请求头，
-            // 同样用 UUID 文件名保证不可枚举
-            "/file/download/",
-            // 健康检查探针：K8s / 监控系统不会带 token，只放行 health 这一个端点
-            "/actuator/health"
+            "/auth/captcha"
     );
+
+    /** 站长用户 id：默认 1，可用环境变量 MYCLOUD_OWNER_USER_ID 覆盖 */
+    private final Long ownerUserId;
 
     private final ReactiveStringRedisTemplate redisTemplate;
 
-    public AuthGlobalFilter(ReactiveStringRedisTemplate redisTemplate) {
+    public AuthGlobalFilter(ReactiveStringRedisTemplate redisTemplate,
+                            @Value("${mycloud.owner-user-id:1}") Long ownerUserId) {
         this.redisTemplate = redisTemplate;
+        this.ownerUserId = ownerUserId;
     }
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
-        String path = exchange.getRequest().getURI().getPath();
+        ServerHttpRequest request = exchange.getRequest();
+        String path = request.getURI().getPath();
 
-        // 放行浏览器的跨域预检请求（OPTIONS），预检请求不会携带 token
-        if (HttpMethod.OPTIONS.equals(exchange.getRequest().getMethod())) {
-            return chain.filter(exchange);
+        // 跨域预检不带 token，也不能携带身份头
+        if (HttpMethod.OPTIONS.equals(request.getMethod())) {
+            return chain.filter(withIdentity(exchange, null));
         }
 
-        // 放行白名单
-        if (EXCLUDE_PATH.stream().anyMatch(path::startsWith)) {
-            return chain.filter(exchange);
-        }
+        Access access = resolveAccess(path, request.getMethod());
+        String token = request.getHeaders().getFirst(HEADER_TOKEN);
 
-        String token = exchange.getRequest().getHeaders().getFirst(HEADER_TOKEN);
+        // 没带 token：游客可读的路径放行；需要登录的路径 401
         if (token == null || token.isEmpty()) {
-            return writeResponse(exchange, HttpStatus.UNAUTHORIZED, 401, MSG_NOT_LOGIN);
+            return access == Access.PUBLIC
+                    ? chain.filter(withIdentity(exchange, null))
+                    : writeResponse(exchange, HttpStatus.UNAUTHORIZED, 401, MSG_NOT_LOGIN);
         }
 
         Long userId;
         try {
             userId = JwtUtil.getUserIdFromToken(token);
         } catch (Exception e) {
-            return writeResponse(exchange, HttpStatus.UNAUTHORIZED, 401, MSG_TOKEN_INVALID);
+            // 带了失效 token 的游客仍可浏览公开内容；写操作/个人接口才拒绝
+            return access == Access.PUBLIC
+                    ? chain.filter(withIdentity(exchange, null))
+                    : writeResponse(exchange, HttpStatus.UNAUTHORIZED, 401, MSG_TOKEN_INVALID);
+        }
+        if (userId == null) {
+            return access == Access.PUBLIC
+                    ? chain.filter(withIdentity(exchange, null))
+                    : writeResponse(exchange, HttpStatus.UNAUTHORIZED, 401, MSG_TOKEN_INVALID);
         }
 
-        // 再核对 Redis 会话：登出 / 换设备重新登录后，旧 token 立刻失效
+        Long currentUserId = userId;
+        // 再核对 Redis 会话：登出 / 换设备重新登录 / 被封号后，旧 token 立刻失效
         String sessionKey = RedisKeys.LOGIN_TOKEN_PREFIX + userId;
         return redisTemplate.opsForValue()
                 .get(sessionKey)
@@ -102,21 +130,77 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
                 // 不能写成 ...flatMap(...).switchIfEmpty(...)：因为 flatMap 返回的是 chain.filter(...) 的
                 // Mono<Void>，它只 complete 不 emit，会被 switchIfEmpty 一律当成「空」而误判会话失效。
                 .defaultIfEmpty("")
-                .flatMap(savedToken -> !savedToken.isEmpty() && token.equals(savedToken)
-                        ? chain.filter(exchange.mutate().request(forwardRequest(exchange, userId)).build())
-                        : writeResponse(exchange, HttpStatus.UNAUTHORIZED, 401, MSG_SESSION_EXPIRED))
+                .flatMap(savedToken -> {
+                    boolean sessionOk = !savedToken.isEmpty() && token.equals(savedToken);
+                    if (!sessionOk) {
+                        // 会话失效的游客：公开内容仍可看（按游客处理），其它拒绝
+                        return access == Access.PUBLIC
+                                ? chain.filter(withIdentity(exchange, null))
+                                : writeResponse(exchange, HttpStatus.UNAUTHORIZED, 401, MSG_SESSION_EXPIRED);
+                    }
+                    // 写操作 / 运维接口只给站长
+                    if (access == Access.OWNER && !ownerUserId.equals(currentUserId)) {
+                        return writeResponse(exchange, HttpStatus.FORBIDDEN, 403, MSG_NOT_OWNER);
+                    }
+                    return chain.filter(withIdentity(exchange, currentUserId));
+                })
                 .onErrorResume(SessionCheckException.class,
                         e -> writeResponse(exchange, HttpStatus.SERVICE_UNAVAILABLE, 503, MSG_REDIS_DOWN));
     }
 
-    /** 用网关解析出的 userId 覆盖请求头里的 X-User-Id，防止客户端伪造 */
-    private ServerHttpRequest forwardRequest(ServerWebExchange exchange, Long userId) {
-        return exchange.getRequest().mutate()
+    /**
+     * 计算某个请求需要什么身份：
+     * <ul>
+     *   <li>{@link Access#PUBLIC}：游客可访问（所有查看类 GET + 图片）</li>
+     *   <li>{@link Access#LOGIN}：任意登录用户（个人资料、下载、发留言、登出）</li>
+     *   <li>{@link Access#OWNER}：仅站长（其余写操作、搜索运维接口）</li>
+     * </ul>
+     */
+    private Access resolveAccess(String path, HttpMethod method) {
+        if (PUBLIC_EXACT.contains(path)) {
+            return Access.PUBLIC;
+        }
+        // 登出必须登录（/auth/ 下除上面三个之外的接口）
+        if (path.startsWith("/auth/")) {
+            return Access.LOGIN;
+        }
+        // 相册图片：<img> 无法携带 token，且属于「查看」
+        if (path.startsWith("/album/file/")) {
+            return Access.PUBLIC;
+        }
+
+        boolean readOnly = HttpMethod.GET.equals(method) || HttpMethod.HEAD.equals(method);
+        if (readOnly) {
+            if (path.startsWith("/user/")) {
+                return Access.LOGIN;        // 个人资料
+            }
+            if (path.startsWith("/file/download/")) {
+                return Access.LOGIN;        // 文件下载：登录用户可用
+            }
+            if (path.startsWith("/search/admin")) {
+                return Access.OWNER;        // 回填 / 死信等运维接口
+            }
+            return Access.PUBLIC;           // 其余 GET：游客可看
+        }
+
+        // 非 GET：只有「发留言」登录即可，其余都是站长操作
+        if ("/message".equals(path)) {
+            return Access.LOGIN;
+        }
+        return Access.OWNER;
+    }
+
+    /** 转发前先删掉客户端伪造的 X-User-Id；只有 token 校验通过才写入真实 userId */
+    private ServerWebExchange withIdentity(ServerWebExchange exchange, Long userId) {
+        ServerHttpRequest mutated = exchange.getRequest().mutate()
                 .headers(headers -> {
                     headers.remove(HEADER_USER_ID);
-                    headers.set(HEADER_USER_ID, String.valueOf(userId));
+                    if (userId != null) {
+                        headers.set(HEADER_USER_ID, String.valueOf(userId));
+                    }
                 })
                 .build();
+        return exchange.mutate().request(mutated).build();
     }
 
     private Mono<Void> writeResponse(ServerWebExchange exchange, HttpStatus status, int code, String msg) {

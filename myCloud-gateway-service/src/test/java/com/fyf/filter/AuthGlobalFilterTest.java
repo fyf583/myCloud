@@ -40,7 +40,7 @@ class AuthGlobalFilterTest {
         ReactiveStringRedisTemplate redis = mock(ReactiveStringRedisTemplate.class);
         valueOps = mock(ReactiveValueOperations.class);
         when(redis.opsForValue()).thenReturn(valueOps);
-        filter = new AuthGlobalFilter(redis);
+        filter = new AuthGlobalFilter(redis, 1L);
     }
 
     /** 记录链路是否被放行，并记录下游收到的 X-User-Id */
@@ -72,7 +72,7 @@ class AuthGlobalFilterTest {
     @Test
     void whitelistPathsPassThroughWithoutToken() {
         for (String path : new String[]{"/auth/login", "/auth/register", "/auth/captcha",
-                "/album/file/abc.png", "/file/download/abc.zip", "/actuator/health"}) {
+                "/album/file/abc.png", "/actuator/health"}) {
             RecordingChain chain = new RecordingChain();
             ServerWebExchange ex = exchange(HttpMethod.GET, path);
 
@@ -149,5 +149,105 @@ class AuthGlobalFilterTest {
         assertThat(chain.invoked).isTrue();
         assertThat(chain.userId.get()).isEqualTo("42");
         assertThat(ex.getResponse().getStatusCode()).isNull();
+    }
+
+    /* ---------------- 三级权限：游客 / 登录 / 站长 ---------------- */
+
+    @Test
+    void guestCanReadContent() {
+        RecordingChain chain = new RecordingChain();
+        ServerWebExchange ex = exchange(HttpMethod.GET, "/note");
+
+        filter.filter(ex, chain).block();
+
+        assertThat(chain.invoked).isTrue();
+        assertThat(chain.userId.get()).isNull();
+    }
+
+    @Test
+    void guestCannotWriteNote() {
+        RecordingChain chain = new RecordingChain();
+        ServerWebExchange ex = exchange(HttpMethod.POST, "/note");
+
+        filter.filter(ex, chain).block();
+
+        assertThat(chain.invoked).isFalse();
+        assertThat(ex.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void guestCannotDownloadFile() {
+        RecordingChain chain = new RecordingChain();
+        ServerWebExchange ex = exchange(HttpMethod.GET, "/file/download/abc.zip");
+
+        filter.filter(ex, chain).block();
+
+        assertThat(chain.invoked).isFalse();
+        assertThat(ex.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void loggedInUserCanSendMessage() {
+        String token = JwtUtil.createToken(42L);
+        when(valueOps.get("login:token:42")).thenReturn(Mono.just(token));
+        RecordingChain chain = new RecordingChain();
+        ServerWebExchange ex = MockServerWebExchange.from(
+                MockServerHttpRequest.post("/message").header(TOKEN_HEADER, token).build());
+
+        filter.filter(ex, chain).block();
+
+        assertThat(chain.invoked).isTrue();
+        assertThat(chain.userId.get()).isEqualTo("42");
+    }
+
+    @Test
+    void loggedInNonOwnerCannotWriteNote() {
+        String token = JwtUtil.createToken(42L);
+        when(valueOps.get("login:token:42")).thenReturn(Mono.just(token));
+        RecordingChain chain = new RecordingChain();
+        ServerWebExchange ex = MockServerWebExchange.from(
+                MockServerHttpRequest.post("/note").header(TOKEN_HEADER, token).build());
+
+        filter.filter(ex, chain).block();
+
+        assertThat(chain.invoked).isFalse();
+        assertThat(ex.getResponse().getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void ownerCanWriteNote() {
+        String token = JwtUtil.createToken(1L);
+        when(valueOps.get("login:token:1")).thenReturn(Mono.just(token));
+        RecordingChain chain = new RecordingChain();
+        ServerWebExchange ex = MockServerWebExchange.from(
+                MockServerHttpRequest.post("/note").header(TOKEN_HEADER, token).build());
+
+        filter.filter(ex, chain).block();
+
+        assertThat(chain.invoked).isTrue();
+        assertThat(chain.userId.get()).isEqualTo("1");
+    }
+
+    @Test
+    void searchAdminRequiresLogin() {
+        RecordingChain chain = new RecordingChain();
+        ServerWebExchange ex = exchange(HttpMethod.GET, "/search/admin/dlq");
+
+        filter.filter(ex, chain).block();
+
+        assertThat(chain.invoked).isFalse();
+        assertThat(ex.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void guestCannotSpoofUserId() {
+        RecordingChain chain = new RecordingChain();
+        ServerWebExchange ex = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/note").header(USER_ID_HEADER, "1").build());
+
+        filter.filter(ex, chain).block();
+
+        assertThat(chain.invoked).isTrue();
+        assertThat(chain.userId.get()).as("客户端伪造的 X-User-Id 必须被移除").isNull();
     }
 }
