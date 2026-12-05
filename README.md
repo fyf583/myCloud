@@ -1,5 +1,7 @@
 # myCloud
 
+> 日常启动、访问地址、排障速查：**[QUICKSTART.md](QUICKSTART.md)**
+
 个人云空间：**Spring Cloud 微服务 + 原生 HTML/CSS/JS**。8 个业务服务 + 网关 + 独立搜索服务，
 写笔记、记日记、传照片、管日程、分享文件、收藏歌单——**全部能一次搜到**。
 
