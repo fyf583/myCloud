@@ -249,3 +249,16 @@ GitHub Actions（`.github/workflows/ci.yml`）在每次 push / PR 到 `main` 时
 - MySQL 密码不写进仓库：放本机 `secrets/local.env`（已 gitignore）或设 `MYSQL_PASSWORD`
 - 配置分层：Nacos（可选）> 环境变量 > `mycloud-defaults.yaml` > 代码默认值，详见 [docs/CONFIG.md](docs/CONFIG.md)
 - SQL 日志由 `logging.level.com.fyf.mapper` 控制（默认 debug）
+
+## 踩过的坑
+
+| 现象 | 原因 | 解决 |
+|---|---|---|
+| 经 Nginx 访问，登录/注册 POST 全 **403、响应体 0 字节**（GET 正常） | 网关 CORS 白名单没有线上 Origin；浏览器对 POST 也会带 `Origin` | 白名单加 `http://8.159.153.172:8080`；用 Nginx `access.log` 定位（GET 200 / POST 403） |
+| `nginx -t` 报 `conflicting server name "_"`，打开是默认页或 404 | 发行版自带的 `server { listen 80; server_name _; }` 抢了 80 | 换成精简 `nginx.conf`（只保留 `include conf.d/*.conf`） |
+| 隧道断开时页面停在 502，看不到离线页 | `error_page` 默认保留原状态码 | `error_page 502 503 504 =200 /offline.html`，且只写进 `location /`（API 保持真实 502） |
+| ES 8 打不开 7.x 的数据目录 | 索引格式不兼容 | 新建卷 + `_reindex from remote`；`reindex.remote.whitelist` 必须写进容器启动参数 |
+| 搜索翻到很深的分页直接 400 | ES `max_result_window = 10000` | `from + size > 10000` 提前拦截并返回中文提示；前端到上限自动停止加载 |
+| broker 挂掉时写接口要等 3 秒 | MQ 同步发送阻塞主流程 | 改成单线程 + 有界队列异步发送，实测 `POST /note` 270ms |
+| FinalShell / JetBrains 连不上，报「认证失败」 | 底层 JSch 不支持 ed25519，也不认 `BEGIN OPENSSH PRIVATE KEY` | 另生成 RSA 4096，用 `ssh-keygen -p -m PEM` 转成 PEM，客户端选 PEM 私钥 |
+| 站长登录后所有写按钮消失 | `initTopbar` 只判断一次角色；登录接口只返回 token，`localStorage` 里还没有 `owner` | 登录用户进页面时异步拉 `/user/me`，拿到 `owner` 后再 `applyRoleClass()` |

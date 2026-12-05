@@ -338,5 +338,58 @@ ORDER BY m.create_time DESC;
 - SSH：`PasswordAuthentication no` + `PermitRootLogin prohibit-password`（只允许密钥登录）
 - Nginx：`server_tokens off`
 - 登录失败计数按「IP + 用户名」，别人试错不会锁住站长账号
+
+## 九、SSH 登录方式
+
+服务器已关闭密码登录（`PasswordAuthentication no`、`PermitRootLogin prohibit-password`），只能走密钥。
+
+### 两把密钥的分工
+
+| 密钥 | 用途 | 格式 |
+|---|---|---|
+| `~/.ssh/mycloud_aliyun` | 命令行 / 脚本 | OpenSSH（ed25519） |
+| `~/.ssh/mycloud_aliyun_rsa` | FinalShell / JetBrains / IDEA 等 Java 客户端 | **PEM**（RSA 4096） |
+
+为什么需要第二把：FinalShell 这类客户端底层是 **JSch**，既不支持 **ed25519**，
+也不认 `-----BEGIN OPENSSH PRIVATE KEY-----` 这种新格式，所以专门生成一把 RSA 并转成 PEM：
+
+```bash
+ssh-keygen -t rsa -b 4096 -f ~/.ssh/mycloud_aliyun_rsa -C "mycloud-aliyun-rsa"   # 生成（passphrase 留空）
+ssh-keygen -p -m PEM -f ~/.ssh/mycloud_aliyun_rsa -P "" -N ""                    # 转成 PEM
 ```
+
+把公钥追加到服务器：
+
+```powershell
+type "$env:USERPROFILE\.ssh\mycloud_aliyun_rsa.pub" |
+  ssh -i "$env:USERPROFILE\.ssh\mycloud_aliyun" root@8.159.153.172 "cat >> /root/.ssh/authorized_keys"
+```
+
+### 命令行登录（零输入）
+
+```powershell
+ssh -i "$env:USERPROFILE\.ssh\mycloud_aliyun" root@8.159.153.172
+```
+
+### FinalShell 配置
+
+1. 连接管理器 → 右键连接 → 编辑
+2. 主机 `8.159.153.172`、端口 `22`、用户名 `root`
+3. 认证方法选「**公钥**」→ 私钥选 `C:\Users\<你>\.ssh\mycloud_aliyun_rsa`（**不要选 `.pub`**）
+4. 私钥密码留空（生成时没有设 passphrase）
+
+### 恢复密码登录
+
+```bash
+cp /etc/ssh/sshd_config.bak2 /etc/ssh/sshd_config
+sshd -t && systemctl reload sshd
+```
+
+### 换设备 / 丢钥匙
+
+- 把私钥文件拷过去（注意保管），或
+- 新设备 `ssh-keygen -t ed25519 -f ~/.ssh/xxx` 后，把 `xxx.pub` 追加到 `/root/.ssh/authorized_keys`
+
+> ⚠️ 密码登录已关闭：私钥丢了只能用阿里云控制台的「远程连接 / Workbench」（不走 SSH 密码）进去重新配置。
+> 建议把两把私钥备份到 U 盘或密码管理器。
 
