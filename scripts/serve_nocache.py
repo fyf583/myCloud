@@ -50,7 +50,8 @@ class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
         # 页面请求若没带版本参数，重定向到带版本号的地址：
         # 浏览器缓存按完整 URL 区分，这样每次导航都会重新拉取 HTML 与其中引用的 CSS
         if parsed.path.endswith("/"):
-            target = parsed.path + "index.html"
+            # 根路径默认进首页（游客可浏览）；登录页是 index.html，从顶栏「登录」进入
+            target = parsed.path + "home.html"
         else:
             target = parsed.path
         if target.endswith(".html") and "t" not in query:
