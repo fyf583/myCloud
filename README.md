@@ -264,3 +264,4 @@ GitHub Actions（`.github/workflows/ci.yml`）在每次 push / PR 到 `main` 时
 | broker 挂掉时写接口要等 3 秒 | MQ 同步发送阻塞主流程 | 改成单线程 + 有界队列异步发送，实测 `POST /note` 270ms |
 | FinalShell / JetBrains 连不上，报「认证失败」 | 底层 JSch 不支持 ed25519，也不认 `BEGIN OPENSSH PRIVATE KEY` | 另生成 RSA 4096，用 `ssh-keygen -p -m PEM` 转成 PEM，客户端选 PEM 私钥 |
 | 站长登录后所有写按钮消失 | `initTopbar` 只判断一次角色；登录接口只返回 token，`localStorage` 里还没有 `owner` | 登录用户进页面时异步拉 `/user/me`，拿到 `owner` 后再 `applyRoleClass()` |
+| 单独重启某个服务后 `health` 503、接口 500 | 手动 `Start-Process mvn` 绕过了 `start-all.ps1`，没有注入 `secrets/local.env` 的环境变量（`MYSQL_PASSWORD` 为空） | 启动前先逐行 `Set-Item Env:` 加载 `local.env`，或直接用 `start-all.ps1` |

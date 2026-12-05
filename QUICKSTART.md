@@ -72,6 +72,7 @@ powershell -File scripts\start-all.ps1   # 全挂就重跑（已在跑的会自�
 | 公网显示「暂时离线」 | 隧道窗口被关了，重跑 `start-tunnel.ps1` |
 | 搜索返回 503 | VM（192.168.177.128）没开；开 VM 后 search 会自动恢复，无需重启 |
 | 改了 CSS/JS 没生效 | 忘了 bump 版本号（见第 9 节） |
+| 单个服务重启后 503 / 500 | 手动启动没加载 `secrets/local.env`（`MYSQL_PASSWORD` 为空），改用 `start-all.ps1` |
 
 ## 7. 端口速查
 
